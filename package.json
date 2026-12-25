@@ -1,0 +1,17 @@
+{
+  "name": "chrome-cli",
+  "version": "0.3.0",
+  "description": "Chrome extension dev & AI Agent self-testing CLI: unpacked loading, auto-reload, logs, eval, storage, action, screenshot, and smoke checks.",
+  "type": "module",
+  "bin": {
+    "chrome-cli": "bin/chrome-cli.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test",
+    "test:unit": "node --test test/unit",
+    "test:e2e": "node --test test/e2e"
+  }
+}
