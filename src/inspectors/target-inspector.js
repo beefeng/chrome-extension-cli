@@ -1,10 +1,7 @@
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { CliError, errorMessage } from './errors.js';
-
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+import { CliError, errorMessage } from '../utils/errors.js';
+import { sleep } from '../utils/fs.js';
 
 export function formatRemoteObject(remoteObject) {
   if (!remoteObject || typeof remoteObject !== 'object') {
@@ -134,7 +131,6 @@ export async function resolveTarget(client, { extensionId = null, selector = 'sw
   const lower = normalized.toLowerCase();
   const targets = await listTargets(client, extensionId);
 
-  // Exact targetId match
   const byId = targets.all.find((item) => item.targetId === normalized);
   if (byId) {
     return byId;
@@ -176,7 +172,6 @@ export async function resolveTarget(client, { extensionId = null, selector = 'sw
     throw new CliError('未找到已打开的网页标签页。可以先运行 `chrome-cli open <url>` 打开目标页。');
   }
 
-  // Extension page substring match first, then web page, then all
   const pools = [targets.extensionPages, targets.webPages, targets.serviceWorkers, targets.all];
   for (const pool of pools) {
     const match = pool.find((item) =>
@@ -413,7 +408,7 @@ export class LogCollector {
     this.includePages = includePages;
     this.pageTargetIds = pageTargetIds ? new Set(pageTargetIds) : null;
     this.onEntry = onEntry;
-    this.sessions = new Map(); // sessionId -> targetInfo
+    this.sessions = new Map();
     this.attachedTargetIds = new Set();
     this.attachingTargetIds = new Set();
     this.entries = [];

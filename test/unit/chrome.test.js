@@ -8,7 +8,7 @@ import {
   findChrome,
   parseAttachEndpoint,
   readDevToolsActivePort,
-} from '../../src/chrome.js';
+} from '../../src/core/chrome.js';
 
 test('parseAttachEndpoint handles ports, host:port, and URLs', () => {
   assert.deepEqual(parseAttachEndpoint('9222'), {

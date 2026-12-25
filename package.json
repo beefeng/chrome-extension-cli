@@ -1,17 +1,39 @@
 {
   "name": "chrome-cli",
   "version": "0.3.0",
-  "description": "Chrome extension dev & AI Agent self-testing CLI: unpacked loading, auto-reload, logs, eval, storage, action, screenshot, and smoke checks.",
+  "description": "Chrome extension dev & AI Agent self-testing CLI: unpacked loading, auto-reload, logs, eval, storage, data/state inspection, action, screenshot, and smoke checks.",
+  "license": "MIT",
   "type": "module",
+  "keywords": [
+    "chrome",
+    "chrome-extension",
+    "mv3",
+    "cdp",
+    "cli",
+    "hot-reload",
+    "ai-agent",
+    "debugging"
+  ],
   "bin": {
-    "chrome-cli": "bin/chrome-cli.js"
+    "chrome-cli": "./bin/chrome-cli.js"
   },
+  "exports": {
+    ".": "./src/cli.js"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "README.md",
+    "LICENSE"
+  ],
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test",
-    "test:unit": "node --test test/unit",
-    "test:e2e": "node --test test/e2e"
+    "lint": "node scripts/check.mjs",
+    "check": "npm run lint && npm run test:unit",
+    "test": "node --test 'test/**/*.test.js'",
+    "test:unit": "node --test 'test/unit/*.test.js'",
+    "test:e2e": "node --test 'test/e2e/*.test.js'"
   }
 }

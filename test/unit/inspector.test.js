@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { matchChromeUrlPattern } from '../../src/chrome.js';
+import { matchChromeUrlPattern } from '../../src/core/chrome.js';
 import {
   formatRemoteObject,
   formatStackTrace,
   formatTargetLabel,
   resolveOpenUrl,
-} from '../../src/inspector.js';
+} from '../../src/inspectors/target-inspector.js';
 
 test('matchChromeUrlPattern matches Chrome manifest match patterns and wildcards', () => {
   assert.equal(matchChromeUrlPattern('<all_urls>', 'https://example.com/a'), true);

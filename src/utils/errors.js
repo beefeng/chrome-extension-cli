@@ -1,7 +1,23 @@
+export const EXIT_CODES = Object.freeze({
+  OK: 0,
+  ERROR: 1,
+  USAGE: 2,
+  INTERRUPTED: 130,
+});
+
 export class CliError extends Error {
   constructor(message, options) {
     super(message, options);
     this.name = 'CliError';
+    this.exitCode = options?.exitCode ?? EXIT_CODES.ERROR;
+    this.code = options?.code ?? 'CLI_ERROR';
+  }
+}
+
+export class UsageError extends CliError {
+  constructor(message, options) {
+    super(message, { ...options, exitCode: EXIT_CODES.USAGE, code: 'USAGE_ERROR' });
+    this.name = 'UsageError';
   }
 }
 

@@ -1,4 +1,4 @@
-import { CdpError, CliError, errorMessage } from './errors.js';
+import { CdpError, CliError, errorMessage } from '../utils/errors.js';
 
 function sanitizeWsUrl(value) {
   try {

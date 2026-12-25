@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_DEBOUNCE_MS, parseArgs } from '../../src/args.js';
+import { DEFAULT_DEBOUNCE_MS, parseArgs } from '../../src/cli/args.js';
+import { UsageError } from '../../src/utils/errors.js';
 
 test('parseArgs applies defaults for a single extension directory', () => {
   const options = parseArgs(['./dist']);
@@ -236,4 +237,14 @@ test('parseArgs parses data, state, and enhanced storage get options', () => {
   assert.equal(storageGet.summary, true);
   assert.equal(storageGet.maxChars, 300);
   assert.equal(storageGet.out, '/tmp/s.json');
+
+  const helpRoot = parseArgs(['help']);
+  assert.equal(helpRoot.help, true);
+  assert.equal(helpRoot.command, 'watch');
+
+  const helpData = parseArgs(['help', 'data']);
+  assert.equal(helpData.help, true);
+  assert.equal(helpData.command, 'data');
+
+  assert.throws(() => parseArgs(['help', 'nonexistent']), UsageError);
 });

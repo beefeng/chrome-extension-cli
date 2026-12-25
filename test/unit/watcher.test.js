@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { scanExtension } from '../../src/snapshot.js';
-import { ExtensionWatcher } from '../../src/watcher.js';
+import { scanExtension } from '../../src/watch/snapshot.js';
+import { ExtensionWatcher } from '../../src/watch/watcher.js';
 
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));

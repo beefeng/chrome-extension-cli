@@ -8,7 +8,7 @@ import {
   diffSnapshots,
   isIgnoredRelativePath,
   scanExtension,
-} from '../../src/snapshot.js';
+} from '../../src/watch/snapshot.js';
 
 async function createFixture() {
   const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'chrome-cli-snapshot-'));

@@ -138,6 +138,12 @@ chrome-cli --attach 9222 ./dist
 ## 开发与测试
 
 ```bash
+# 静态检查（语法、包入口、相对导入与循环依赖校验）
+npm run lint
+
+# 快速校验（静态检查 + 单元测试，不需要 Chrome）
+npm run check
+
 # 单元测试（不需要 Chrome）
 npm run test:unit
 
@@ -156,19 +162,41 @@ npm test
 目录结构：
 
 ```text
-bin/chrome-cli.js              # 命令入口
-src/args.js                    # 子命令与参数解析、帮助文本
-src/cli.js                     # watch 主流程、子命令分发与生命周期管理
-src/commands.js                # check / status / reload / logs / eval / storage / open / action / screenshot 实现
-src/chrome.js                  # Chrome 定位、启动、匹配模式、配置隔离与清理
-src/session.js                 # 运行中会话注册与自动发现
-src/cdp.js                     # 轻量 CDP WebSocket 客户端（请求响应 + 事件订阅）
-src/extension-controller.js    # 扩展加载/重载/错误查询/storage/action/标签页刷新
-src/inspector.js               # 日志与异常采集、目标解析、JS 求值、开页与截图
-src/state-inspector.js         # 扩展数据（storage/IndexedDB/runtime）与页面状态（Shadow DOM）渐进采集
-src/budget.js                  # 键值摘要索引、字节统计与递归截断预算控制
-src/snapshot.js                # 目录扫描、SHA-256 哈希与差异计算
-src/watcher.js                 # 文件监听、去抖、轮询降级
-test/unit/                     # 单元测试
-test/e2e/                      # 真实 Chrome 端到端测试
+bin/
+  chrome-cli.js                    # 可执行入口（Node >=22 校验、EPIPE 保护）
+scripts/
+  check.mjs                        # 零依赖静态检查（语法/入口/导入/无循环依赖）
+src/
+  cli.js                           # 顶层命令路由与退出码规范
+  cli/
+    args.js                        # 参数解析（含 help 子命令）
+    help.js                        # 全局与各子命令帮助文本
+    output.js                      # JSON/NDJSON 输出、--out 落盘与日志/错误格式化
+  commands/
+    context.js                     # 扩展目录校验与运行中会话上下文封装
+    watch.js                       # watch 监听与自动重载
+    check.js                       # 一键无头冒烟检查
+    inspect.js                     # status / reload / logs
+    interact.js                    # eval / open / action / screenshot
+    storage.js                     # storage 读写与预算保护
+    data-state.js                  # data / state 渐进式采集
+  core/
+    cdp.js                         # 轻量 CDP WebSocket 客户端（请求响应 + 事件订阅）
+    chrome.js                      # Chrome 定位、启动、匹配模式、配置隔离与清理
+    session.js                     # 运行中会话注册与自动发现
+    extension-controller.js        # 扩展加载/重载/错误/SW 唤醒/storage/action/标签页刷新
+  inspectors/
+    target-inspector.js            # 日志采集器、目标解析、JS 求值、开页与截图
+    data-inspector.js              # 扩展数据（storage/IndexedDB/runtime）渐进采集
+    page-state-inspector.js        # 页面状态（Shadow DOM 穿透与子树聚焦）渐进采集
+  watch/
+    snapshot.js                    # 目录扫描、SHA-256 哈希与差异计算
+    watcher.js                     # 文件监听、去抖与轮询降级
+  utils/
+    errors.js                      # EXIT_CODES、CliError、UsageError、CdpError
+    fs.js                          # 路径规范化、~ 展开、sleep 等公共工具
+    budget.js                      # 键值摘要索引、字节统计与递归截断预算控制
+test/
+  unit/                            # 单元测试
+  e2e/                             # 真实 Chrome 端到端测试（共享 helpers.js）
 ```

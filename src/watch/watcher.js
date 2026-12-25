@@ -76,7 +76,7 @@ export class ExtensionWatcher {
       if (this.closed || this.scanning) {
         return;
       }
-      this.flush().catch((error) => this.reportError(error));
+      this.flush().catch((err) => this.reportError(err));
     }, Math.max(25, this.pollIntervalMs));
   }
 

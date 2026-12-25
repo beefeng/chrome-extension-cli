@@ -1,95 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { CdpClient } from '../../src/cdp.js';
-import { findChrome, readDevToolsActivePort } from '../../src/chrome.js';
+import { CdpClient } from '../../src/core/cdp.js';
+import { samePath } from '../../src/utils/fs.js';
+import {
+  delay,
+  detectChromePath,
+  spawnCli,
+  stopCli,
+  waitFor,
+  waitForBrowserWs,
+  waitForOutput,
+} from './helpers.js';
 
-const binPath = fileURLToPath(new URL('../../bin/chrome-cli.js', import.meta.url));
-
-let chromePath = null;
-try {
-  chromePath = findChrome();
-} catch {
-}
-
-function delay(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-async function waitFor(predicate, { timeout = 10000, interval = 50, description = 'condition' } = {}) {
-  const deadline = Date.now() + timeout;
-  let lastError = null;
-  while (Date.now() < deadline) {
-    try {
-      const value = await predicate();
-      if (value) {
-        return value;
-      }
-    } catch (error) {
-      lastError = error;
-    }
-    await delay(interval);
-  }
-  const suffix = lastError ? ` (last error: ${lastError.message})` : '';
-  throw new Error(`Timed out waiting for ${description}${suffix}`);
-}
-
-function waitForExit(child, timeout = 10000) {
-  if (child.exitCode !== null || child.signalCode !== null) {
-    return Promise.resolve({ code: child.exitCode, signal: child.signalCode });
-  }
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      reject(new Error('Timed out waiting for child process to exit'));
-    }, timeout);
-    child.once('exit', (code, signal) => {
-      clearTimeout(timer);
-      resolve({ code, signal });
-    });
-  });
-}
-
-function spawnCli(args) {
-  const child = spawn(process.execPath, [binPath, ...args], {
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  let stdout = '';
-  let stderr = '';
-  child.stdout.setEncoding('utf8');
-  child.stderr.setEncoding('utf8');
-  child.stdout.on('data', (chunk) => {
-    stdout += chunk;
-  });
-  child.stderr.on('data', (chunk) => {
-    stderr += chunk;
-  });
-  return {
-    child,
-    getStdout: () => stdout,
-    getStderr: () => stderr,
-  };
-}
-
-function waitForOutput(getText, needle, { from = 0, timeout = 15000 } = {}) {
-  return waitFor(() => {
-    const text = getText();
-    const index = text.indexOf(needle, from);
-    return index === -1 ? null : { index, end: index + needle.length };
-  }, { timeout, description: `output "${needle}"` });
-}
-
-async function stopCli(cli) {
-  if (cli.child.exitCode === null && cli.child.signalCode === null) {
-    cli.child.kill('SIGINT');
-  }
-  return waitForExit(cli.child, 10000);
-}
+const chromePath = detectChromePath();
 
 async function startMarkerServer() {
   const markers = [];
@@ -142,34 +70,6 @@ async function writeExtension(extensionDir, port, marker) {
   await fsp.mkdir(extensionDir, { recursive: true });
   await writeManifest(extensionDir);
   await writeBackground(extensionDir, port, marker);
-}
-
-async function waitForBrowserWs(profileDir, child = null, getStderr = null) {
-  const deadline = Date.now() + 15000;
-  while (Date.now() < deadline) {
-    if (child && (child.exitCode !== null || child.signalCode !== null)) {
-      const stderr = getStderr ? getStderr().slice(-2000) : '';
-      throw new Error(`Chrome exited early (code=${child.exitCode}, signal=${child.signalCode})\n${stderr}`);
-    }
-    const info = await readDevToolsActivePort(path.join(profileDir, 'DevToolsActivePort'));
-    if (info) {
-      const wsPath = info.wsPath.startsWith('/') ? info.wsPath : `/${info.wsPath}`;
-      return {
-        port: info.port,
-        wsUrl: `ws://127.0.0.1:${info.port}${wsPath}`,
-      };
-    }
-    await delay(50);
-  }
-  throw new Error('Timed out waiting for Chrome DevToolsActivePort');
-}
-
-function samePath(left, right) {
-  try {
-    return fs.realpathSync.native(left) === fs.realpathSync.native(right);
-  } catch {
-    return path.resolve(left) === path.resolve(right);
-  }
 }
 
 async function findExtension(client, extensionDir) {

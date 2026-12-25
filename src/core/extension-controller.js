@@ -1,8 +1,8 @@
-import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import { CdpError, CliError, errorMessage, isMethodNotFound } from '../utils/errors.js';
+import { samePath, sleep } from '../utils/fs.js';
 import { matchChromeUrlPattern } from './chrome.js';
-import { CdpError, CliError, errorMessage, isMethodNotFound } from './errors.js';
 
 const EXTENSIONS_URL_PATTERN = /^chrome:\/\/extensions(?:\/|\?|$)/;
 const VALID_STORAGE_AREAS = new Set(['local', 'sync', 'session', 'managed']);
@@ -50,27 +50,6 @@ export async function readManifestMetadata(extensionDir) {
   }
 }
 
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function sameFilePath(left, right) {
-  if (!left || !right) {
-    return false;
-  }
-  let a = path.resolve(left);
-  let b = path.resolve(right);
-  try {
-    a = fs.realpathSync.native(a);
-  } catch {
-  }
-  try {
-    b = fs.realpathSync.native(b);
-  } catch {
-  }
-  return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
-}
-
 export class ExtensionController {
   constructor({ client, realExtensionDir = null, extensionId = null }) {
     this.client = client;
@@ -97,7 +76,7 @@ export class ExtensionController {
     }
 
     if (realExtensionDir) {
-      const matched = extensions.find((item) => sameFilePath(item.path, realExtensionDir));
+      const matched = extensions.find((item) => samePath(item.path, realExtensionDir));
       if (!matched) {
         throw new CliError(`未在当前 Chrome 中找到该目录对应的扩展：${realExtensionDir}`);
       }
@@ -208,7 +187,7 @@ export class ExtensionController {
       try {
         await this.ensureAttachedPage();
         const ready = await this.sendEvaluate(
-          `Boolean(globalThis.chrome && chrome.developerPrivate && document.readyState === "complete")`,
+          'Boolean(globalThis.chrome && chrome.developerPrivate && document.readyState === "complete")',
           { awaitPromise: false, timeoutMs: 1500 },
         );
         if (ready === true) {
@@ -333,7 +312,7 @@ export class ExtensionController {
 
   async findInstalledExtension() {
     const extensions = await this.getInstalledExtensions();
-    return extensions.find((extension) => sameFilePath(extension.path, this.realExtensionDir)) || null;
+    return extensions.find((extension) => samePath(extension.path, this.realExtensionDir)) || null;
   }
 
   async loadExtension() {
@@ -371,7 +350,7 @@ export class ExtensionController {
     for (let attempt = 0; attempt < 10; attempt += 1) {
       const extensions = await this.getInstalledExtensions();
       extensionInfo = extensions.find((extension) => extension.id === extensionId) ||
-        extensions.find((extension) => sameFilePath(extension.path, this.realExtensionDir)) ||
+        extensions.find((extension) => samePath(extension.path, this.realExtensionDir)) ||
         null;
       if (extensionInfo) {
         break;

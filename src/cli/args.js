@@ -1,0 +1,623 @@
+import { UsageError } from '../utils/errors.js';
+import {
+  DEFAULT_ATTACH_ENDPOINT,
+  DEFAULT_CHECK_WAIT_MS,
+  DEFAULT_DATA_LIMIT,
+  DEFAULT_DATA_MAX_CHARS,
+  DEFAULT_DEBOUNCE_MS,
+  DEFAULT_EVAL_TIMEOUT_MS,
+  DEFAULT_LOGS_DURATION_MS,
+  DEFAULT_RELOAD_WAIT_MS,
+  DEFAULT_STATE_MAX_ELEMENTS,
+  DEFAULT_STATE_MAX_TEXT,
+  HELP_TEXT,
+  SUBCOMMAND_HELP,
+} from './help.js';
+
+export { DEFAULT_DEBOUNCE_MS, HELP_TEXT, SUBCOMMAND_HELP };
+
+export const SUBCOMMANDS = new Set([
+  'help',
+  'watch',
+  'check',
+  'status',
+  'reload',
+  'logs',
+  'eval',
+  'storage',
+  'data',
+  'state',
+  'open',
+  'action',
+  'screenshot',
+]);
+
+function looksLikeEndpoint(value) {
+  return /^\d+$/.test(value) ||
+    /^(?:https?|wss?):\/\//i.test(value) ||
+    /^[^\s/:]+:\d+$/.test(value);
+}
+
+function parseNonNegativeInt(rawValue, flagName, unitLabel = '') {
+  if (!/^\d+$/.test(rawValue)) {
+    const suffix = unitLabel ? `（${unitLabel}）` : '';
+    throw new UsageError(`${flagName} 必须是非负整数${suffix}，收到：${rawValue}`);
+  }
+  const value = Number(rawValue);
+  if (!Number.isSafeInteger(value)) {
+    throw new UsageError(`${flagName} 数值过大：${rawValue}`);
+  }
+  return value;
+}
+
+function parsePort(rawValue, flagName = '--port') {
+  if (!/^\d+$/.test(rawValue)) {
+    throw new UsageError(`${flagName} 必须是 0-65535 之间的整数，收到：${rawValue}`);
+  }
+  const value = Number(rawValue);
+  if (value < 0 || value > 65535) {
+    throw new UsageError(`${flagName} 超出有效范围（0-65535）：${rawValue}`);
+  }
+  return value;
+}
+
+function splitFlag(arg) {
+  const equalsIndex = arg.indexOf('=');
+  if (equalsIndex === -1) {
+    return { flag: arg, inlineValue: undefined };
+  }
+  return { flag: arg.slice(0, equalsIndex), inlineValue: arg.slice(equalsIndex + 1) };
+}
+
+function createValueReader(argv, state) {
+  return (flag, inlineValue) => {
+    if (inlineValue !== undefined) {
+      if (inlineValue === '') {
+        throw new UsageError(`${flag} 需要一个值`);
+      }
+      return inlineValue;
+    }
+    const next = argv[state.index + 1];
+    if (next === undefined || next.startsWith('-')) {
+      throw new UsageError(`${flag} 需要一个值`);
+    }
+    state.index += 1;
+    return next;
+  };
+}
+
+function readOptionalAttach(argv, state, inlineValue) {
+  if (inlineValue !== undefined) {
+    if (inlineValue === '') {
+      throw new UsageError('--attach 需要一个端口或 URL');
+    }
+    return inlineValue;
+  }
+  if (looksLikeEndpoint(argv[state.index + 1] ?? '')) {
+    state.index += 1;
+    return argv[state.index];
+  }
+  return DEFAULT_ATTACH_ENDPOINT;
+}
+
+function readOptionalReloadTabs(argv, state, inlineValue) {
+  if (inlineValue !== undefined) {
+    if (inlineValue === '') {
+      throw new UsageError('--reload-tabs 不能为空');
+    }
+    return inlineValue;
+  }
+  const next = argv[state.index + 1];
+  if (next !== undefined && !next.startsWith('-') && (next === 'auto' || next === 'all' || next.includes('://') || next.includes('*') || next.includes(','))) {
+    state.index += 1;
+    return next;
+  }
+  return 'auto';
+}
+
+function parseWatchArgs(argv) {
+  const options = {
+    command: 'watch',
+    dir: null,
+    attach: null,
+    chrome: null,
+    profile: null,
+    fresh: false,
+    headless: false,
+    port: 0,
+    urls: [],
+    reloadTabs: null,
+    logs: false,
+    includePages: false,
+    json: false,
+    debounceMs: DEFAULT_DEBOUNCE_MS,
+    help: false,
+    version: false,
+  };
+
+  let positionalOnly = false;
+  const state = { index: 0 };
+  const requireValue = createValueReader(argv, state);
+
+  for (state.index = 0; state.index < argv.length; state.index += 1) {
+    const arg = argv[state.index];
+
+    if (positionalOnly || !arg.startsWith('-') || arg === '-') {
+      if (options.dir !== null) {
+        throw new UsageError(`只能指定一个扩展目录，多余的参数：${arg}`);
+      }
+      options.dir = arg;
+      continue;
+    }
+
+    if (arg === '--') {
+      positionalOnly = true;
+      continue;
+    }
+    if (arg === '-h' || arg === '--help') {
+      options.help = true;
+      continue;
+    }
+    if (arg === '-v' || arg === '--version') {
+      options.version = true;
+      continue;
+    }
+    if (arg === '--fresh') {
+      options.fresh = true;
+      continue;
+    }
+    if (arg === '--headless') {
+      options.headless = true;
+      continue;
+    }
+    if (arg === '--logs') {
+      options.logs = true;
+      continue;
+    }
+    if (arg === '--include-pages') {
+      options.includePages = true;
+      continue;
+    }
+    if (arg === '--json') {
+      options.json = true;
+      continue;
+    }
+
+    const { flag, inlineValue } = splitFlag(arg);
+    switch (flag) {
+      case '--chrome':
+        options.chrome = requireValue(flag, inlineValue);
+        break;
+      case '--profile':
+        options.profile = requireValue(flag, inlineValue);
+        break;
+      case '--debounce':
+        options.debounceMs = parseNonNegativeInt(requireValue(flag, inlineValue), '--debounce', '毫秒');
+        break;
+      case '--port':
+        options.port = parsePort(requireValue(flag, inlineValue), '--port');
+        break;
+      case '--url':
+        options.urls.push(requireValue(flag, inlineValue));
+        break;
+      case '--reload-tabs':
+        options.reloadTabs = readOptionalReloadTabs(argv, state, inlineValue);
+        break;
+      case '--attach':
+        options.attach = readOptionalAttach(argv, state, inlineValue);
+        break;
+      default:
+        throw new UsageError(`未知参数：${arg}`);
+    }
+  }
+
+  if (options.help || options.version) {
+    return options;
+  }
+
+  if (options.fresh && options.profile) {
+    throw new UsageError('--fresh 与 --profile 不能同时使用');
+  }
+
+  if (options.attach !== null) {
+    const conflicts = ['chrome', 'profile', 'fresh', 'headless'].filter((key) => Boolean(options[key]));
+    if (options.port) {
+      conflicts.push('port');
+    }
+    if (conflicts.length > 0) {
+      throw new UsageError(`--attach 不能与 ${conflicts.map((key) => `--${key}`).join('、')} 同时使用`);
+    }
+  }
+
+  if (!options.dir) {
+    throw new UsageError('缺少扩展目录');
+  }
+
+  return options;
+}
+
+function parseCheckArgs(argv) {
+  const options = {
+    command: 'check',
+    dir: null,
+    attach: null,
+    chrome: null,
+    profile: null,
+    headless: true,
+    urls: [],
+    openPages: [],
+    triggerAction: false,
+    evalExpression: null,
+    target: 'sw',
+    waitMs: DEFAULT_CHECK_WAIT_MS,
+    failOnConsoleError: true,
+    json: false,
+    help: false,
+    version: false,
+  };
+
+  let positionalOnly = false;
+  const state = { index: 0 };
+  const requireValue = createValueReader(argv, state);
+
+  for (state.index = 0; state.index < argv.length; state.index += 1) {
+    const arg = argv[state.index];
+
+    if (positionalOnly || !arg.startsWith('-') || arg === '-') {
+      if (options.dir !== null) {
+        throw new UsageError(`只能指定一个扩展目录，多余的参数：${arg}`);
+      }
+      options.dir = arg;
+      continue;
+    }
+
+    if (arg === '--') {
+      positionalOnly = true;
+      continue;
+    }
+    if (arg === '-h' || arg === '--help') {
+      options.help = true;
+      continue;
+    }
+    if (arg === '--headed' || arg === '--no-headless') {
+      options.headless = false;
+      continue;
+    }
+    if (arg === '--headless') {
+      options.headless = true;
+      continue;
+    }
+    if (arg === '--trigger-action') {
+      options.triggerAction = true;
+      continue;
+    }
+    if (arg === '--fail-on-console-error') {
+      options.failOnConsoleError = true;
+      continue;
+    }
+    if (arg === '--no-fail-on-console-error') {
+      options.failOnConsoleError = false;
+      continue;
+    }
+    if (arg === '--json') {
+      options.json = true;
+      continue;
+    }
+
+    const { flag, inlineValue } = splitFlag(arg);
+    switch (flag) {
+      case '--attach':
+        options.attach = readOptionalAttach(argv, state, inlineValue);
+        break;
+      case '--chrome':
+        options.chrome = requireValue(flag, inlineValue);
+        break;
+      case '--profile':
+        options.profile = requireValue(flag, inlineValue);
+        break;
+      case '--url':
+        options.urls.push(requireValue(flag, inlineValue));
+        break;
+      case '--open':
+        options.openPages.push(requireValue(flag, inlineValue));
+        break;
+      case '--eval':
+        options.evalExpression = requireValue(flag, inlineValue);
+        break;
+      case '--target':
+        options.target = requireValue(flag, inlineValue);
+        break;
+      case '--wait':
+        options.waitMs = parseNonNegativeInt(requireValue(flag, inlineValue), '--wait', '毫秒');
+        break;
+      default:
+        throw new UsageError(`未知参数：${arg}`);
+    }
+  }
+
+  if (options.help) {
+    return options;
+  }
+
+  if (options.attach !== null) {
+    const conflicts = ['chrome', 'profile'].filter((key) => Boolean(options[key]));
+    if (conflicts.length > 0) {
+      throw new UsageError(`--attach 不能与 ${conflicts.map((key) => `--${key}`).join('、')} 同时使用`);
+    }
+  }
+
+  if (!options.dir) {
+    throw new UsageError('check 命令缺少扩展目录');
+  }
+
+  return options;
+}
+
+function parseImperativeSubcommand(command, argv) {
+  const options = {
+    command,
+    attach: null,
+    profile: null,
+    dir: null,
+    ext: null,
+    json: false,
+    help: false,
+    version: false,
+    positionals: [],
+    clearErrors: false,
+    reloadTabs: null,
+    waitMs: command === 'reload' ? DEFAULT_RELOAD_WAIT_MS : 0,
+    follow: false,
+    durationMs: DEFAULT_LOGS_DURATION_MS,
+    includePages: false,
+    target: command === 'eval' ? 'sw' : 'active',
+    awaitPromise: true,
+    timeoutMs: DEFAULT_EVAL_TIMEOUT_MS,
+    area: 'local',
+    summary: false,
+    maxChars: command === 'data' ? DEFAULT_DATA_MAX_CHARS : 0,
+    out: null,
+    db: null,
+    store: null,
+    key: null,
+    limit: DEFAULT_DATA_LIMIT,
+    offset: 0,
+    selector: null,
+    maxText: DEFAULT_STATE_MAX_TEXT,
+    maxElements: DEFAULT_STATE_MAX_ELEMENTS,
+    includeShadow: true,
+    waitLoad: true,
+    fullPage: false,
+  };
+
+  let positionalOnly = false;
+  const state = { index: 0 };
+  const requireValue = createValueReader(argv, state);
+
+  for (state.index = 0; state.index < argv.length; state.index += 1) {
+    const arg = argv[state.index];
+
+    if (positionalOnly || !arg.startsWith('-') || arg === '-') {
+      options.positionals.push(arg);
+      continue;
+    }
+
+    if (arg === '--') {
+      positionalOnly = true;
+      continue;
+    }
+    if (arg === '-h' || arg === '--help') {
+      options.help = true;
+      continue;
+    }
+    if (arg === '--json') {
+      options.json = true;
+      continue;
+    }
+    if (arg === '--clear-errors' && (command === 'status' || command === 'logs')) {
+      options.clearErrors = true;
+      continue;
+    }
+    if ((arg === '-f' || arg === '--follow') && command === 'logs') {
+      options.follow = true;
+      continue;
+    }
+    if (arg === '--include-pages' && command === 'logs') {
+      options.includePages = true;
+      continue;
+    }
+    if (arg === '--no-await' && command === 'eval') {
+      options.awaitPromise = false;
+      continue;
+    }
+    if (arg === '--no-wait' && command === 'open') {
+      options.waitLoad = false;
+      continue;
+    }
+    if (arg === '--full-page' && command === 'screenshot') {
+      options.fullPage = true;
+      continue;
+    }
+    if (arg === '--summary' && command === 'storage') {
+      options.summary = true;
+      continue;
+    }
+    if (arg === '--no-shadow' && command === 'state') {
+      options.includeShadow = false;
+      continue;
+    }
+
+    const { flag, inlineValue } = splitFlag(arg);
+    switch (flag) {
+      case '--attach':
+        options.attach = readOptionalAttach(argv, state, inlineValue);
+        break;
+      case '--profile':
+        options.profile = requireValue(flag, inlineValue);
+        break;
+      case '--dir':
+        options.dir = requireValue(flag, inlineValue);
+        break;
+      case '--ext':
+        options.ext = requireValue(flag, inlineValue);
+        break;
+      case '--reload-tabs':
+        if (command !== 'reload') throw new UsageError(`未知参数：${arg}`);
+        options.reloadTabs = readOptionalReloadTabs(argv, state, inlineValue);
+        break;
+      case '--wait':
+        if (command !== 'reload') throw new UsageError(`未知参数：${arg}`);
+        options.waitMs = parseNonNegativeInt(requireValue(flag, inlineValue), '--wait', '毫秒');
+        break;
+      case '--duration':
+        if (command !== 'logs') throw new UsageError(`未知参数：${arg}`);
+        options.durationMs = parseNonNegativeInt(requireValue(flag, inlineValue), '--duration', '毫秒');
+        break;
+      case '--target':
+        if (!['eval', 'action', 'screenshot', 'state'].includes(command)) throw new UsageError(`未知参数：${arg}`);
+        options.target = requireValue(flag, inlineValue);
+        break;
+      case '--timeout':
+        if (command !== 'eval') throw new UsageError(`未知参数：${arg}`);
+        options.timeoutMs = parseNonNegativeInt(requireValue(flag, inlineValue), '--timeout', '毫秒');
+        break;
+      case '--area':
+        if (command !== 'storage') throw new UsageError(`未知参数：${arg}`);
+        options.area = requireValue(flag, inlineValue);
+        break;
+      case '--max-chars':
+        if (!['storage', 'data'].includes(command)) throw new UsageError(`未知参数：${arg}`);
+        options.maxChars = parseNonNegativeInt(requireValue(flag, inlineValue), '--max-chars');
+        break;
+      case '--out':
+        if (!['storage', 'data', 'state'].includes(command)) throw new UsageError(`未知参数：${arg}`);
+        options.out = requireValue(flag, inlineValue);
+        break;
+      case '--db':
+        if (command !== 'data') throw new UsageError(`未知参数：${arg}`);
+        options.db = requireValue(flag, inlineValue);
+        break;
+      case '--store':
+        if (command !== 'data') throw new UsageError(`未知参数：${arg}`);
+        options.store = requireValue(flag, inlineValue);
+        break;
+      case '--key':
+        if (command !== 'data') throw new UsageError(`未知参数：${arg}`);
+        options.key = requireValue(flag, inlineValue);
+        break;
+      case '--limit':
+        if (command !== 'data') throw new UsageError(`未知参数：${arg}`);
+        options.limit = parseNonNegativeInt(requireValue(flag, inlineValue), '--limit');
+        if (options.limit < 1) {
+          throw new UsageError('--limit 必须是正整数');
+        }
+        break;
+      case '--offset':
+        if (command !== 'data') throw new UsageError(`未知参数：${arg}`);
+        options.offset = parseNonNegativeInt(requireValue(flag, inlineValue), '--offset');
+        break;
+      case '--selector':
+        if (command !== 'state') throw new UsageError(`未知参数：${arg}`);
+        options.selector = requireValue(flag, inlineValue);
+        break;
+      case '--max-text':
+        if (command !== 'state') throw new UsageError(`未知参数：${arg}`);
+        options.maxText = parseNonNegativeInt(requireValue(flag, inlineValue), '--max-text');
+        break;
+      case '--max-elements':
+        if (command !== 'state') throw new UsageError(`未知参数：${arg}`);
+        options.maxElements = parseNonNegativeInt(requireValue(flag, inlineValue), '--max-elements');
+        break;
+      default:
+        throw new UsageError(`未知参数：${arg}`);
+    }
+  }
+
+  if (options.help) {
+    return options;
+  }
+
+  if (options.attach !== null && options.profile) {
+    throw new UsageError('--attach 与 --profile 不能同时使用');
+  }
+
+  if (['status', 'reload', 'logs', 'action', 'data', 'state'].includes(command)) {
+    if (options.positionals.length > 1) {
+      throw new UsageError(`${command} 最多接受一个扩展目录参数，多余的参数：${options.positionals[1]}`);
+    }
+    if (options.positionals.length === 1) {
+      if (options.dir) {
+        throw new UsageError('不能同时通过 --dir 和位置参数指定扩展目录');
+      }
+      options.dir = options.positionals[0];
+    }
+    if (command === 'data') {
+      if (options.store && !options.db) {
+        throw new UsageError('使用 --store 时必须同时指定 --db <数据库名>');
+      }
+      if (options.key !== null && (!options.db || !options.store)) {
+        throw new UsageError('使用 --key 时必须同时指定 --db 与 --store');
+      }
+    }
+  } else if (command === 'eval') {
+    if (options.positionals.length === 0) {
+      throw new UsageError('eval 命令缺少要执行的 JS 表达式');
+    }
+    options.expression = options.positionals.join(' ');
+  } else if (command === 'open') {
+    if (options.positionals.length !== 1) {
+      throw new UsageError('open 命令需要且仅需要一个 URL 或扩展相对路径');
+    }
+    options.url = options.positionals[0];
+  } else if (command === 'screenshot') {
+    if (options.positionals.length !== 1) {
+      throw new UsageError('screenshot 命令需要且仅需要一个输出 PNG 文件路径');
+    }
+    options.outputPath = options.positionals[0];
+  } else if (command === 'storage') {
+    const [action, ...rest] = options.positionals;
+    if (!action || !['get', 'set', 'remove', 'clear'].includes(action)) {
+      throw new UsageError('storage 子命令动作必须是 get、set、remove 或 clear');
+    }
+    options.storageAction = action;
+    options.storageArgs = rest;
+    if (action === 'set' && rest.length !== 1 && rest.length !== 2) {
+      throw new UsageError('storage set 用法：storage set <JSON对象> 或 storage set <键名> <值>');
+    }
+    if (action === 'remove' && rest.length === 0) {
+      throw new UsageError('storage remove 至少需要一个键名');
+    }
+    if (action === 'clear' && rest.length > 0) {
+      throw new UsageError('storage clear 不接受额外的位置参数');
+    }
+  }
+
+  return options;
+}
+
+export function parseArgs(argv) {
+  const first = argv[0];
+  if (first === 'help') {
+    const topic = argv[1];
+    if (topic && !SUBCOMMAND_HELP[topic]) {
+      throw new UsageError(`未知子命令：${topic}`);
+    }
+    return {
+      command: topic || 'watch',
+      help: true,
+      version: false,
+      json: false,
+    };
+  }
+  if (first && SUBCOMMANDS.has(first)) {
+    const rest = argv.slice(1);
+    if (first === 'watch') {
+      return parseWatchArgs(rest);
+    }
+    if (first === 'check') {
+      return parseCheckArgs(rest);
+    }
+    return parseImperativeSubcommand(first, rest);
+  }
+  return parseWatchArgs(argv);
+}

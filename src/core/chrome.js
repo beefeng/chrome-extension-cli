@@ -4,21 +4,10 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { CliError, errorMessage } from './errors.js';
+import { CliError, errorMessage } from '../utils/errors.js';
+import { canonicalPath, delay, expandHome } from '../utils/fs.js';
 
-export function delay(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-export function expandHome(value) {
-  if (value === '~') {
-    return os.homedir();
-  }
-  if (value.startsWith('~/') || value.startsWith('~\\')) {
-    return path.join(os.homedir(), value.slice(2));
-  }
-  return value;
-}
+export { delay, expandHome };
 
 function isExecutable(filePath) {
   try {
@@ -113,15 +102,6 @@ function defaultChromeProfileDirs() {
   return dirs;
 }
 
-function canonicalizeExisting(filePath) {
-  const resolved = path.resolve(filePath);
-  try {
-    return fs.realpathSync.native(resolved);
-  } catch {
-    return resolved;
-  }
-}
-
 async function canonicalizeCandidate(filePath) {
   const resolved = path.resolve(filePath);
   try {
@@ -138,8 +118,8 @@ async function canonicalizeCandidate(filePath) {
 }
 
 function isInsideOrEqualCanonical(child, parent) {
-  const canonicalChild = canonicalizeExisting(child);
-  const canonicalParent = canonicalizeExisting(parent);
+  const canonicalChild = canonicalPath(child);
+  const canonicalParent = canonicalPath(parent);
   const relative = process.platform === 'win32'
     ? path.relative(canonicalParent.toLowerCase(), canonicalChild.toLowerCase())
     : path.relative(canonicalParent, canonicalChild);
@@ -246,7 +226,6 @@ export function matchChromeUrlPattern(pattern, targetUrl) {
     return false;
   }
 
-  // Standard Chrome match pattern: <scheme>://<host><path>
   const matchPattern = /^(\*|https?|file|ftp):\/\/([^/]+)(\/.*)$/i.exec(trimmed);
   if (matchPattern) {
     const [, schemePattern, hostPattern, pathPattern] = matchPattern;
@@ -283,7 +262,6 @@ export function matchChromeUrlPattern(pattern, targetUrl) {
     return pathRegex.test(parsedUrl.pathname) || pathRegex.test(urlPathWithSearch);
   }
 
-  // Glob or substring fallback for user-supplied patterns
   if (trimmed.includes('*')) {
     const regex = new RegExp(`^${trimmed.split('*').map(escapeRegex).join('.*')}$`, 'i');
     return regex.test(targetUrl);
@@ -382,12 +360,9 @@ export async function prepareProfile({ profileOption, fresh = false, extensionDi
     return { dir, ephemeral: true };
   }
 
-  let candidate;
-  if (profileOption) {
-    candidate = path.resolve(expandHome(profileOption));
-  } else {
-    candidate = defaultProfileDirForExtension(realExtensionDir);
-  }
+  const candidate = profileOption
+    ? path.resolve(expandHome(profileOption))
+    : defaultProfileDirForExtension(realExtensionDir);
 
   const canonicalCandidate = await canonicalizeCandidate(candidate);
   if (defaultChromeProfileDirs().some((dir) => isInsideOrEqualCanonical(canonicalCandidate, dir))) {

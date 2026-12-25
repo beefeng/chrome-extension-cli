@@ -1,95 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import fsp from 'node:fs/promises';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { findChrome } from '../../src/chrome.js';
+import {
+  detectChromePath,
+  runCli,
+  spawnCli,
+  stopCli,
+  waitFor,
+  waitForNdjsonEvent,
+} from './helpers.js';
 
-const binPath = fileURLToPath(new URL('../../bin/chrome-cli.js', import.meta.url));
-
-let chromePath = null;
-try {
-  chromePath = findChrome();
-} catch {
-}
-
-function delay(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-async function waitFor(predicate, { timeout = 15000, interval = 50, description = 'condition' } = {}) {
-  const deadline = Date.now() + timeout;
-  let lastError = null;
-  while (Date.now() < deadline) {
-    try {
-      const value = await predicate();
-      if (value) return value;
-    } catch (error) {
-      lastError = error;
-    }
-    await delay(interval);
-  }
-  const suffix = lastError ? ` (last error: ${lastError.message})` : '';
-  throw new Error(`Timed out waiting for ${description}${suffix}`);
-}
-
-function runCli(args, { env = {} } = {}) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [binPath, ...args], {
-      stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, ...env },
-    });
-    let stdout = '';
-    let stderr = '';
-    child.stdout.setEncoding('utf8');
-    child.stderr.setEncoding('utf8');
-    child.stdout.on('data', (chunk) => { stdout += chunk; });
-    child.stderr.on('data', (chunk) => { stderr += chunk; });
-    child.on('error', reject);
-    child.on('exit', (code, signal) => {
-      resolve({ code, signal, stdout, stderr });
-    });
-  });
-}
-
-function spawnCli(args, { env = {} } = {}) {
-  const child = spawn(process.execPath, [binPath, ...args], {
-    stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, ...env },
-  });
-  let stdout = '';
-  let stderr = '';
-  child.stdout.setEncoding('utf8');
-  child.stderr.setEncoding('utf8');
-  child.stdout.on('data', (chunk) => { stdout += chunk; });
-  child.stderr.on('data', (chunk) => { stderr += chunk; });
-  return {
-    child,
-    getStdout: () => stdout,
-    getStderr: () => stderr,
-  };
-}
-
-async function stopCli(cli) {
-  if (cli.child.exitCode === null && cli.child.signalCode === null) {
-    cli.child.kill('SIGINT');
-  }
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('Timed out waiting for CLI to stop')), 10000);
-    if (cli.child.exitCode !== null || cli.child.signalCode !== null) {
-      clearTimeout(timer);
-      resolve({ code: cli.child.exitCode, signal: cli.child.signalCode });
-      return;
-    }
-    cli.child.once('exit', (code, signal) => {
-      clearTimeout(timer);
-      resolve({ code, signal });
-    });
-  });
-}
+const chromePath = detectChromePath();
 
 async function startTestWebServer() {
   let pageLoads = 0;
@@ -266,17 +190,11 @@ test('full AI agent closed loop: watch --json/--logs/--reload-tabs + auto-discov
   ], { env });
 
   // Wait for NDJSON ready event
-  const readyEvent = await waitFor(() => {
-    const lines = watchCli.getStdout().split('\n').filter(Boolean);
-    for (const line of lines) {
-      try {
-        const parsed = JSON.parse(line);
-        if (parsed.event === 'ready') return parsed;
-      } catch {
-      }
-    }
-    return null;
-  }, { timeout: 20000, description: 'watch NDJSON ready event' });
+  const readyEvent = await waitForNdjsonEvent(
+    watchCli.getStdout,
+    (parsed) => parsed.event === 'ready',
+    { timeout: 20000, description: 'watch NDJSON ready event' },
+  );
 
   assert.equal(readyEvent.extension.name, 'Agent SelfTest Extension');
   assert.ok(readyEvent.port > 0);

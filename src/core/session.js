@@ -1,41 +1,19 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import { CliError } from '../utils/errors.js';
+import { canonicalPath, samePath } from '../utils/fs.js';
 import {
   defaultProfileDirForExtension,
-  expandHome,
   getProfilesBaseDir,
   getStateHomeDir,
   probeDebugEndpoint,
   readDevToolsActivePort,
   resolveAttachBrowser,
 } from './chrome.js';
-import { CliError } from './errors.js';
 
 export function getSessionsDir() {
   return path.join(getStateHomeDir(), 'sessions');
-}
-
-function canonicalPath(value) {
-  if (!value) {
-    return '';
-  }
-  const resolved = path.resolve(expandHome(value));
-  try {
-    return fs.realpathSync.native(resolved);
-  } catch {
-    return resolved;
-  }
-}
-
-function samePath(left, right) {
-  if (!left || !right) {
-    return false;
-  }
-  const a = canonicalPath(left);
-  const b = canonicalPath(right);
-  return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
 }
 
 export async function registerSession({
@@ -84,7 +62,6 @@ export async function registerSession({
 export async function listActiveSessions() {
   const candidatesByPort = new Map();
 
-  // 1. Read registered session files
   const sessionsDir = getSessionsDir();
   let sessionEntries = [];
   try {
@@ -121,7 +98,6 @@ export async function listActiveSessions() {
       }),
   );
 
-  // 2. Scan managed profile dirs for live DevToolsActivePort files
   const profilesDir = getProfilesBaseDir();
   let profileEntries = [];
   try {
@@ -269,7 +245,6 @@ export async function resolveRunningBrowser({ attach = null, profile = null, dir
     );
   }
 
-  // Fallback convenience: probe default remote debugging port 9222
   const defaultPort = await probeDebugEndpoint(9222);
   if (defaultPort) {
     return {

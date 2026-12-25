@@ -5,7 +5,7 @@ import {
   previewValue,
   summarizeKeyValueMap,
   truncateValue,
-} from '../../src/budget.js';
+} from '../../src/utils/budget.js';
 
 test('previewValue and byteLength handle primitives, objects, and long strings', () => {
   assert.equal(byteLength('hello'), 5);
