@@ -26,15 +26,15 @@ test('parseAttachEndpoint handles ports, host:port, and URLs', () => {
 });
 
 test('parseAttachEndpoint rejects invalid endpoints', () => {
-  assert.throws(() => parseAttachEndpoint(''), /需要一个端口或 URL/);
-  assert.throws(() => parseAttachEndpoint('0'), /端口超出范围/);
-  assert.throws(() => parseAttachEndpoint('65536'), /端口超出范围/);
-  assert.throws(() => parseAttachEndpoint('not-an-endpoint'), /无效的 --attach 地址/);
-  assert.throws(() => parseAttachEndpoint('http://127.0.0.1:9222/devtools'), /不能包含路径/);
+  assert.throws(() => parseAttachEndpoint(''), /requires a port or URL/);
+  assert.throws(() => parseAttachEndpoint('0'), /port out of range/);
+  assert.throws(() => parseAttachEndpoint('65536'), /port out of range/);
+  assert.throws(() => parseAttachEndpoint('not-an-endpoint'), /Invalid --attach address/);
+  assert.throws(() => parseAttachEndpoint('http://127.0.0.1:9222/devtools'), /must not contain a path/);
 });
 
 test('readDevToolsActivePort parses Chrome port files', async (t) => {
-  const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'chrome-cli-port-'));
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'chrome-extension-cli-port-'));
   t.after(() => fsp.rm(root, { recursive: true, force: true }));
 
   const portFile = path.join(root, 'DevToolsActivePort');
@@ -51,10 +51,10 @@ test('readDevToolsActivePort parses Chrome port files', async (t) => {
 
 test('expandHome expands a leading tilde and findChrome validates explicit paths', () => {
   assert.equal(expandHome('~'), os.homedir());
-  assert.equal(expandHome('~/chrome-cli'), path.join(os.homedir(), 'chrome-cli'));
-  assert.equal(expandHome('/tmp/chrome-cli'), '/tmp/chrome-cli');
+  assert.equal(expandHome('~/chrome-extension-cli'), path.join(os.homedir(), 'chrome-extension-cli'));
+  assert.equal(expandHome('/tmp/chrome-extension-cli'), '/tmp/chrome-extension-cli');
   assert.throws(
     () => findChrome('/definitely/missing/chrome'),
-    /Chrome 可执行文件不存在或不可执行/,
+    /Chrome executable does not exist or is not executable/,
   );
 });

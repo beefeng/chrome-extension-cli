@@ -1,202 +1,281 @@
-# chrome-cli
+# chrome-extension-cli
 
-Chrome 扩展开发调试与 **AI Agent 自测闭环** CLI：支持加载未打包扩展、内容级监听自动重载、一键无头冒烟校验、实时日志采集、上下文 JS 求值、`chrome.storage` 读写、工具栏图标触发与页面截图。
+Zero-dependency CLI for loading, hot-reloading, inspecting, and self-testing unpacked Chrome extensions—built for AI Agents and developers.
 
-零运行时依赖，要求 Node.js 22+。已在 macOS + Google Chrome 159 上完成真实端到端验证。
+[![Release](https://img.shields.io/github/v/release/beefeng/chrome-extension-cli?style=flat-square)](https://github.com/beefeng/chrome-extension-cli/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/beefeng/chrome-extension-cli/ci.yml?style=flat-square&label=CI)](https://github.com/beefeng/chrome-extension-cli/actions)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](./LICENSE)
+[![npm downloads](https://img.shields.io/npm/dm/%40beefeng%2Fchrome-extension-cli?style=flat-square)](https://www.npmjs.com/package/@beefeng/chrome-extension-cli)
+[![Node.js >= 22](https://img.shields.io/badge/node-%3E%3D22-brightgreen?style=flat-square)](https://nodejs.org/)
 
-## 核心能力
+![chrome-extension-cli terminal demo](./docs/demo-terminal.png)
 
-- **两种运行模式**：新开独立 Chrome 实例（默认），或 `--attach` 附加到已开启远程调试端口的现有 Chrome。
-- **内容级监听与自动重载**：递归扫描扩展目录并比较 SHA-256，支持去抖、并发安全、重载后自动刷新匹配 content script 的网页标签页（`--reload-tabs`）。
-- **AI Agent 自测闭环工具箱**：
-  - `check`：一键无头加载扩展、打开测试页/扩展页、触发图标、采集 `manifestErrors` / `runtimeErrors` / 未捕获异常 / console 日志，并可执行 `--eval` 断言，按检查结果返回退出码 `0/1`。
-  - `status` / `reload` / `logs` / `eval` / `storage` / `data` / `state` / `open` / `action` / `screenshot`：面向正在运行的 Chrome 会话的单次命令，支持**自动发现运行中的 `chrome-cli` 会话**、**MV3 Service Worker 休眠自动唤醒**，以及**渐进式输出预算控制**（防刷爆 AI 上下文），全部支持 `--json` 结构化输出。
-- **配置隔离与兜底**：默认使用独立配置目录，不碰日常 Chrome 配置；支持 `--fresh` 临时目录、`--port` 固定调试端口；`fs.watch` 不可用时自动降级轮询。
+<!-- Optional animated demo placeholder (GIF / VHS / asciinema):
+![chrome-extension-cli animated demo](./docs/demo.gif)
+-->
 
-## 环境要求
+## Features
 
-- Node.js >= 22
-- Chrome 或 Chromium
+- **Works on modern Chrome (137+)**: Loads unpacked extensions via CDP `Extensions.loadUnpacked` and reloads via `chrome.developerPrivate.reload`—unaffected by Chrome's removal of `--load-extension`.
+- **Content-hashed hot reload + tab refresh**: Watches directories by SHA-256 content diff (ignoring metadata-only touches and temp files), falls back to polling when `fs.watch` is unavailable, and refreshes matching content-script tabs via `--reload-tabs`.
+- **One-shot headless smoke checks**: `check` boots an ephemeral headless Chrome, loads your extension, opens test URLs or extension pages, triggers toolbar actions, captures manifest/runtime/console errors, evaluates JS assertions, and exits `0` or `1` for CI.
+- **Progressive inspection with MV3 Service Worker auto-wake**: `data`, `state`, `storage`, `eval`, `logs`, `action`, and `screenshot` auto-discover running sessions, silently wake idle MV3 Service Workers via CDP, and return bounded summaries first (`--summary`, `--max-chars`, `--selector`, `--out`) so large caches or host DOMs never flood terminal or LLM context.
+- **Zero runtime dependencies**: Pure Node.js 22+ ESM using built-in `WebSocket`, `fetch`, and `node:test`.
 
-> 官方 Chrome 137+ 已忽略 `--load-extension` 命令行参数，本工具通过 CDP `Extensions.loadUnpacked` 加载未打包扩展，并通过 `chrome://extensions` 的 `developerPrivate.reload` 执行重载。
+---
 
-## 安装与快速开始
+## 1. Use with AI Agents
+
+The recommended way to use this tool is through its bundled **Agent Skill** ([`skills/chrome-extension-cli/SKILL.md`](./skills/chrome-extension-cli/SKILL.md)), designed for Codex, Claude Code, Antigravity, Cursor, and other skill-enabled coding agents.
+
+### Install the Skill
+
+Using [Skills CLI](https://skills.sh):
 
 ```bash
-# 全局安装
+npx skills add beefeng/chrome-extension-cli
+```
+
+### Use In Agents
+
+- **Automatic activation**: Once installed, the skill activates automatically whenever you ask your agent to load, debug, inspect, or test a Chrome extension.
+- **Manual invocation**: You can also invoke it explicitly by referencing the `chrome-extension-cli` skill in your prompt (for example, `Use chrome-extension-cli to check ./dist`).
+- **First-time setup**: On first use, if `crx-cli` is not installed yet, the agent will prompt you to install `@beefeng/chrome-extension-cli` before proceeding.
+
+---
+
+## 2. Use with CLI
+
+Use `crx-cli` (or the full binary name `chrome-extension-cli`) directly from your terminal or CI pipelines.
+
+Requires **Node.js >= 22** and **Chrome** or **Chromium**.
+
+### Installation
+
+#### npm (Recommended)
+
+```bash
+npm install --global @beefeng/chrome-extension-cli
+```
+
+Installing globally registers both **`crx-cli`** (short alias) and **`chrome-extension-cli`**.
+
+#### Run without installing (`npx`)
+
+```bash
+npx @beefeng/chrome-extension-cli ./dist
+```
+
+#### From source
+
+```bash
+git clone https://github.com/beefeng/chrome-extension-cli.git
+cd chrome-extension-cli
 npm install --global .
-
-# 或直接运行
-node ./bin/chrome-cli.js ./dist
 ```
 
-## AI Agent 扩展自测闭环工作流
+### Quick Start
 
-### 模式 A：一键无头冒烟与断言（CI / 每次改完代码自检）
+#### Watch for changes and stream logs
 
 ```bash
-chrome-cli check ./dist \
-  --url http://127.0.0.1:3000 \
-  --open sidepanel.html \
-  --trigger-action \
-  --eval 'await chrome.storage.local.get()' \
-  --target sw \
-  --wait 1500 \
-  --json
+crx-cli ./dist --logs --reload-tabs
 ```
 
-- 启动临时无头 Chrome，加载扩展、打开测试网页与扩展页面、触发工具栏图标、收集所有扩展上下文（SW / 扩展页 / 内容脚本）的日志与错误。
-- 任一条件失败（扩展未启用、`manifestErrors`/`runtimeErrors` 非空、扩展未捕获异常、`console.error`、`--eval` 抛错或返回 `false`）时退出码为 `1`，全部通过返回 `0`，并在结束后自动关闭 Chrome 与临时配置。
+```text
+Loaded extension: Demo Extension v1.2.0 (bklfmfldjgichgijbnlkhopbddicfndp)
+Extension dir:    ~/workspace/my-ext/dist
+Chrome:           Chrome/159.0.0.0
+Mode:             launch
+Debug endpoint:   127.0.0.1:57146
+Profile dir:      ~/.chrome-extension-cli/profiles/dist-f428466e
+Auto-reload tabs: auto
+Log stream:       enabled
+Watching:         10 files for content changes (Ctrl+C to stop)
+[08:11:05] [sw] [LOG] Demo Extension ready
+[08:11:18] Content changed: background.js
+[08:11:18] Reloaded: Demo Extension (reloaded 1 tab)
+```
 
-### 模式 B：常驻会话 + 交互式自测命令（边改代码边验证）
+#### Run a one-shot headless smoke test
 
 ```bash
-# 1. 启动监听会话（后台或独立终端），开启日志流、自动刷新标签页与 NDJSON 事件流
-chrome-cli ./dist --logs --reload-tabs --url http://127.0.0.1:3000 --json
-
-# 2. 以下所有命令会自动发现运行中的 chrome-cli 会话（也可用 --attach <端口> 显式指定）
-
-# 查看扩展状态、活跃 SW/页面、manifest 与 runtime 错误
-chrome-cli status --json
-
-# 渐进式查看扩展数据（自动唤醒休眠 SW，默认仅返回轻量索引防刷屏）
-chrome-cli data --json
-# 按需分页钻取 IndexedDB，或导出完整 JSON 到文件
-chrome-cli data --db my-db --store sessions --limit 10 --offset 0 --max-chars 2000 --json
-chrome-cli data --db my-db --store sessions --key 1 --json
-
-# 写入/读取/清理 chrome.storage（支持 --summary 索引、--max-chars 截断、--out 落盘）
-chrome-cli storage set '{"debug":true,"endpoint":"http://127.0.0.1:8787"}' --json
-chrome-cli storage get --summary --json
-chrome-cli storage get endpoint --max-chars 1000 --json
-chrome-cli storage get --out ./storage-dump.json --json
-
-# 获取页面结构化状态（可见文本、交互控件、Shadow DOM 宿主、密码脱敏、webStorage 索引）
-chrome-cli state --target sidepanel --json
-# 用 --selector 聚焦到扩展注入的 Shadow DOM 子树（支持 >>> 链式穿透）
-chrome-cli state --target test-page --selector "#agent-root >>> .panel" --max-text 1000 --json
-
-# 在 Service Worker、扩展页或业务网页中执行 JS（支持顶层 await）
-chrome-cli eval --target sw 'await chrome.storage.local.get()' --json
-chrome-cli eval --target test-page 'document.querySelector("#agent-root")?.textContent' --json
-
-# 打开扩展页或业务网页，触发扩展图标，截图供视觉检查
-chrome-cli open sidepanel.html --json
-chrome-cli action --target test-page --json
-chrome-cli screenshot --target sidepanel ./sidepanel.png --json
-
-# 手动重载并自动刷新匹配标签页，获取最新错误状态
-chrome-cli reload --reload-tabs auto --json
-
-# 采集 2 秒日志或持续跟踪（-f）
-chrome-cli logs --duration 2000 --include-pages --json
-chrome-cli logs -f --include-pages
+crx-cli check ./dist --open options.html --eval 'await chrome.storage.local.get()'
 ```
 
-## 子命令一览
+```text
+PASS — Demo Extension v1.2.0 (bklfmfldjgichgijbnlkhopbddicfndp)
+State: ENABLED | Service Workers: 1 | Extension pages: 1
+Captured logs (1):
+  [08:11:05] [sw] [LOG] Demo Extension ready
+--eval (ok): {"syncEnabled":true,"theme":"dark"}
+```
 
-| 子命令 | 用途 | 常用选项 |
+### Usage
+
+```text
+crx-cli [command] [flags]
+# or full name:
+chrome-extension-cli [command] [flags]
+```
+
+Run `crx-cli help [command]` or `crx-cli <command> --help` for full subcommand help.
+
+#### Subcommands
+
+| Command | Description |
+| --- | --- |
+| `watch <ext-dir>` *(default)* | Launch or attach to Chrome, load extension, and auto-reload on file content changes |
+| `check <ext-dir>` | One-shot headless smoke test (load, open pages, collect logs/errors, optional `--eval` assertion) |
+| `status [ext-dir]` | Show extension status, active targets (SW, extension pages, web tabs), and recorded errors |
+| `reload [ext-dir]` | Manually reload the extension on a running Chrome and report post-reload errors |
+| `logs [ext-dir]` | Collect (`--duration`) or stream (`-f`) console logs and uncaught exceptions |
+| `eval <expression>` | Evaluate JavaScript in a Service Worker, extension page, or web tab (supports top-level `await`) |
+| `storage <action> [args]` | Read or mutate `chrome.storage` (`get`, `set`, `remove`, `clear`) |
+| `data [ext-dir]` | Progressively inspect extension data (lightweight storage/IndexedDB summary + paginated drill-down) |
+| `state [ext-dir]` | Capture structured page state (visible text, interactive controls, Shadow DOM hosts, webStorage index) |
+| `open <url\|ext-path>` | Open a web URL or relative extension page (e.g. `sidepanel.html`) in running Chrome |
+| `action [ext-dir]` | Trigger the extension toolbar icon on a tab (`Extensions.triggerAction`) |
+| `screenshot <out.png>` | Capture a PNG screenshot of an extension page or web tab |
+| `help [command]` | Print global or subcommand help |
+
+#### Watch Flags (`crx-cli [watch] <ext-dir>`)
+
+| Option | Alias | Default | Description |
+| --- | --- | --- | --- |
+| `--attach [port\|url]` | — | `9222` (when flag set) | Attach to an existing Chrome with remote debugging enabled |
+| `--chrome <path>` | — | auto-detect | Path to Chrome/Chromium executable |
+| `--profile <dir>` | — | `~/.chrome-extension-cli/profiles/<name>-<hash>` | Dedicated Chrome user data directory (never Chrome's default profile) |
+| `--fresh` | — | `false` | Launch Chrome with a temporary profile and delete it on exit |
+| `--headless` | — | `false` | Launch Chrome with `--headless=new` |
+| `--port <port>` | — | `0` (random) | Pin remote debugging port when launching Chrome |
+| `--url <url>` | — | `[]` | Open URL(s) on startup (repeatable) |
+| `--reload-tabs [rule]` | — | disabled (`auto` when set) | Reload matching web tabs after reload (`auto`, `all`, or URL/match pattern) |
+| `--logs` | — | `false` | Stream extension console logs and uncaught exceptions |
+| `--include-pages` | — | `false` | Include non-extension web page logs when `--logs` is enabled |
+| `--debounce <ms>` | — | `200` | File change debounce delay in milliseconds |
+| `--json` | — | `false` | Emit NDJSON structured events (`ready`, `change`, `reloaded`, `log`, etc.) |
+| `--help` | `-h` | `false` | Show help |
+| `--version` | `-v` | `false` | Show version |
+
+#### Check Flags (`crx-cli check <ext-dir>`)
+
+| Option | Alias | Default | Description |
+| --- | --- | --- | --- |
+| `--attach [port\|url]` | — | `null` | Check against an existing Chrome instead of launching a fresh headless instance |
+| `--headed` | `--no-headless` | `false` | Run with a visible Chrome window instead of headless |
+| `--url <url>` | — | `[]` | Open test web URL(s) after loading extension (repeatable) |
+| `--open <rel-path>` | — | `[]` | Open extension page(s) such as `options.html` or `sidepanel.html` (repeatable) |
+| `--trigger-action` | — | `false` | Trigger the extension toolbar icon on the first opened web tab |
+| `--eval <expr>` | — | `null` | Evaluate assertion JS after waiting (fails on throw or `false`) |
+| `--target <selector>` | — | `sw` | Target for `--eval` (`sw`, `options`, `sidepanel`, `popup`, `active`, targetId, URL substring) |
+| `--wait <ms>` | — | `1500` | Observation window in milliseconds after load |
+| `--no-fail-on-console-error` | — | `false` | Do not fail check on extension `console.error` calls |
+| `--json` | — | `false` | Output full report as JSON |
+
+#### Inspection & Control Flags (`status`, `reload`, `logs`, `eval`, `storage`, `data`, `state`, `open`, `action`, `screenshot`)
+
+| Option | Alias | Default | Description |
+| --- | --- | --- | --- |
+| `--attach [port\|url]` | — | auto-discover | Explicit Chrome debugging endpoint (auto-discovers active sessions when omitted) |
+| `--profile <dir>` | — | `null` | Resolve running Chrome from a profile directory |
+| `--ext <id>` | — | auto-detect | Explicit extension ID when multiple unpacked extensions are loaded |
+| `--target <selector>` | — | `sw` (`eval`) / `active` | Target context: `sw`, `options`, `sidepanel`, `popup`, `active`, targetId, or URL substring |
+| `--selector <css>` | — | `null` | (`state`) Scope inspection to a DOM/Shadow DOM subtree (supports `>>>` shadow-piercing chains) |
+| `--max-text <n>` | — | `2000` | (`state`) Max visible text characters (`0` = unlimited) |
+| `--max-elements <n>` | — | `80` | (`state`) Max interactive elements returned |
+| `--db <name>` / `--store <name>` / `--key <k>` | — | `null` | (`data`) Drill down into IndexedDB databases, paginated object stores (`--limit`, `--offset`), or single records |
+| `--summary` / `--max-chars <n>` | — | `false` / `0` (`4000` in `data`) | Bound output size for `storage get` and `data` drill-downs |
+| `--out <file>` | — | `null` | Write full JSON output to disk instead of stdout (`storage`, `data`, `state`) |
+| `--follow` | `-f` | `false` | (`logs`) Stream logs continuously until `Ctrl+C` |
+| `--duration <ms>` | — | `2000` | (`logs`) Collection window in milliseconds when not following |
+| `--full-page` | — | `false` | (`screenshot`) Capture beyond the viewport |
+| `--json` | — | `false` | Output machine-readable JSON (NDJSON for `logs -f`) |
+
+#### Environment Variables
+
+| Variable | Default | Description |
 | --- | --- | --- |
-| `watch <目录>`（默认） | 启动或附加 Chrome，监听文件内容变化自动重载 | `--attach` `--port` `--profile` `--fresh` `--headless` `--url` `--reload-tabs` `--logs` `--include-pages` `--debounce` `--json` |
-| `check <目录>` | 一键无头冒烟检查（加载、日志/错误采集、可选 `--eval` 断言） | `--attach` `--headed` `--url` `--open` `--trigger-action` `--eval` `--target` `--wait` `--no-fail-on-console-error` `--json` |
-| `status [目录]` | 查看扩展状态、活跃目标与 Chrome 错误/警告 | `--attach` `--profile` `--ext` `--clear-errors` `--json` |
-| `reload [目录]` | 手动触发扩展重载并返回最新错误检查 | `--attach` `--profile` `--ext` `--reload-tabs` `--wait` `--json` |
-| `logs [目录]` | 采集或持续跟踪（`-f`）扩展与网页 console / 异常 | `--attach` `--profile` `--ext` `-f/--follow` `--duration` `--include-pages` `--clear-errors` `--json` |
-| `eval <表达式>` | 在目标上下文执行 JS（支持顶层 `await`） | `--target`（默认 `sw`） `--no-await` `--timeout` `--attach` `--dir` `--ext` `--json` |
-| `storage <动作>` | 读写 `chrome.storage`（`get` / `set` / `remove` / `clear`） | `--area` `--summary` `--max-chars` `--out` `--attach` `--dir` `--ext` `--json` |
-| `data [目录]` | 渐进式查看扩展数据（默认轻量索引，自动唤醒休眠 SW，支持 IndexedDB 分页钻取） | `--db` `--store` `--key` `--limit` `--offset` `--max-chars` `--out` `--attach` `--ext` `--json` |
-| `state [目录]` | 获取页面结构化状态（文本/交互控件/Shadow DOM 穿透/密码脱敏/webStorage 索引） | `--target` `--selector` `--max-text` `--max-elements` `--no-shadow` `--out` `--attach` `--ext` `--json` |
-| `open <URL\|路径>` | 打开网页或扩展相对路径（如 `options.html`） | `--no-wait` `--attach` `--dir` `--ext` `--json` |
-| `action [目录]` | 触发标签页上的扩展工具栏图标（`Extensions.triggerAction`） | `--target`（默认 `active`） `--attach` `--profile` `--ext` `--json` |
-| `screenshot <PNG>` | 对扩展页或网页截图保存为 PNG | `--target`（默认 `active`） `--full-page` `--attach` `--dir` `--ext` `--json` |
+| `CHROME_PATH` | auto-detect | Explicit path to Chrome/Chromium binary |
+| `CHROME_EXTENSION_CLI_HOME` | `~/.chrome-extension-cli` | Base directory for managed profiles and session registry |
+| `CHROME_EXTENSION_CLI_DEBUG` | `0` | Set to `1` to forward raw Chrome `stderr` to your terminal |
 
-运行 `chrome-cli <子命令> --help` 可查看每个子命令的完整参数说明。
+#### Exit Codes
 
-## 附加到现有 Chrome（`--attach`）
+| Code | Meaning |
+| --- | --- |
+| `0` | Success (or `check` passed) |
+| `1` | Runtime error, Chrome/CDP error, `check` failure, or `eval` exception |
+| `2` | Invalid CLI usage (`USAGE_ERROR`; emits structured JSON when `--json` is passed) |
+| `130` | Interrupted (`SIGINT` / `SIGTERM`) |
 
-自 Chrome 136 起，Chrome 不允许对默认用户配置目录开启远程调试，需指定独立 `--user-data-dir`：
+### CLI Examples
+
+#### Pipe structured JSON output with `jq`
 
 ```bash
-# macOS
+crx-cli data --json | jq '.storage.local.keys[] | {key, bytes, preview}'
+```
+
+```bash
+crx-cli status --json | jq '{state: .extension.state, errors: (.extension.runtimeErrors | length)}'
+```
+
+#### Inspect Shadow DOM UI and capture a screenshot
+
+```bash
+crx-cli open sidepanel.html --json
+crx-cli state --target http://127.0.0.1:3000 --selector "#ext-root >>> .panel" --json
+crx-cli screenshot --target sidepanel /tmp/sidepanel.png --json
+```
+
+#### GitHub Actions CI smoke test
+
+```yaml
+name: Extension Smoke Check
+on: [push, pull_request]
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci && npm run build
+      - run: npx @beefeng/chrome-extension-cli check ./dist --open options.html --eval 'Boolean(chrome.runtime.id)' --json
+```
+
+#### Attach to an existing Chrome instance
+
+Chrome 136+ disallows remote debugging on the default user profile; launch Chrome with a dedicated `--user-data-dir`:
+
+```bash
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
   --remote-debugging-port=9222 \
-  --user-data-dir="$HOME/.chrome-cli/attach-profile"
+  --user-data-dir="$HOME/.chrome-extension-cli/attach-profile"
 
-# 附加监听
-chrome-cli --attach 9222 ./dist
+crx-cli --attach 9222 ./dist --logs
 ```
 
-退出监听时不会关闭现有 Chrome，仅关闭由 CLI 创建的临时后台 `chrome://extensions` 页面。
+---
 
-## 监听与重载规则
+## Contributing
 
-- 递归监听扩展目录并按 SHA-256 比较内容，仅修改 mtime 不触发重载。
-- 默认忽略 `.git`、`.hg`、`.svn`、`.idea`、`.vscode`、`node_modules`、`.DS_Store`、`Thumbs.db`、`*~`、`.#*`、`*.swp`、`*.swo`、`*.swx`、`*.tmp`。
-- 重载失败（如 `manifest.json` 暂时语法错误）不会退出监听，修复文件后自动恢复。
-- 配合 `--reload-tabs`（默认 `auto`，读取 `manifest.json` 的 `content_scripts[].matches`）可在重载扩展后自动刷新匹配网页，使最新 content script 立即生效。
-
-## 开发与测试
+Contributions are welcome. Keep runtime dependencies at zero and ensure all checks pass before opening a pull request:
 
 ```bash
-# 静态检查（语法、包入口、相对导入与循环依赖校验）
+# Static checks (syntax, entrypoints, relative imports, zero circular dependencies)
 npm run lint
 
-# 快速校验（静态检查 + 单元测试，不需要 Chrome）
+# Fast local check (lint + unit tests, no Chrome required)
 npm run check
 
-# 单元测试（不需要 Chrome）
-npm run test:unit
-
-# 端到端测试（启动真实无头 Chrome，覆盖 watch / attach / check / Agent 自测闭环）
-npm run test:e2e
-
-# 全部测试
+# Full suite (unit + real headless Chrome E2E tests)
 npm test
 ```
 
-环境变量：
-- `CHROME_PATH`：覆盖默认 Chrome/Chromium 路径。
-- `CHROME_CLI_HOME`：覆盖配置与会话目录（默认 `~/.chrome-cli`）。
-- `CHROME_CLI_DEBUG=1`：将 Chrome 的 stderr 直接输出到终端。
+## License
 
-目录结构：
-
-```text
-bin/
-  chrome-cli.js                    # 可执行入口（Node >=22 校验、EPIPE 保护）
-scripts/
-  check.mjs                        # 零依赖静态检查（语法/入口/导入/无循环依赖）
-src/
-  cli.js                           # 顶层命令路由与退出码规范
-  cli/
-    args.js                        # 参数解析（含 help 子命令）
-    help.js                        # 全局与各子命令帮助文本
-    output.js                      # JSON/NDJSON 输出、--out 落盘与日志/错误格式化
-  commands/
-    context.js                     # 扩展目录校验与运行中会话上下文封装
-    watch.js                       # watch 监听与自动重载
-    check.js                       # 一键无头冒烟检查
-    inspect.js                     # status / reload / logs
-    interact.js                    # eval / open / action / screenshot
-    storage.js                     # storage 读写与预算保护
-    data-state.js                  # data / state 渐进式采集
-  core/
-    cdp.js                         # 轻量 CDP WebSocket 客户端（请求响应 + 事件订阅）
-    chrome.js                      # Chrome 定位、启动、匹配模式、配置隔离与清理
-    session.js                     # 运行中会话注册与自动发现
-    extension-controller.js        # 扩展加载/重载/错误/SW 唤醒/storage/action/标签页刷新
-  inspectors/
-    target-inspector.js            # 日志采集器、目标解析、JS 求值、开页与截图
-    data-inspector.js              # 扩展数据（storage/IndexedDB/runtime）渐进采集
-    page-state-inspector.js        # 页面状态（Shadow DOM 穿透与子树聚焦）渐进采集
-  watch/
-    snapshot.js                    # 目录扫描、SHA-256 哈希与差异计算
-    watcher.js                     # 文件监听、去抖与轮询降级
-  utils/
-    errors.js                      # EXIT_CODES、CliError、UsageError、CdpError
-    fs.js                          # 路径规范化、~ 展开、sleep 等公共工具
-    budget.js                      # 键值摘要索引、字节统计与递归截断预算控制
-test/
-  unit/                            # 单元测试
-  e2e/                             # 真实 Chrome 端到端测试（共享 helpers.js）
-```
+[MIT](./LICENSE)

@@ -141,7 +141,7 @@ export async function resolveTarget(client, { extensionId = null, selector = 'sw
       return targets.serviceWorkers[0];
     }
     throw new CliError(
-      '未找到运行中的扩展 Service Worker / Background 页面（可能尚未启动、已休眠，或扩展未定义 background）。',
+      'No running extension Service Worker or background page found (it may be inactive/idle, or the extension defines no background script).',
     );
   }
 
@@ -169,7 +169,7 @@ export async function resolveTarget(client, { extensionId = null, selector = 'sw
     if (targets.webPages.length > 0) {
       return targets.webPages[0];
     }
-    throw new CliError('未找到已打开的网页标签页。可以先运行 `chrome-cli open <url>` 打开目标页。');
+    throw new CliError('No open web tab found. Open one first with `chrome-extension-cli open <url>`.');
   }
 
   const pools = [targets.extensionPages, targets.webPages, targets.serviceWorkers, targets.all];
@@ -182,7 +182,7 @@ export async function resolveTarget(client, { extensionId = null, selector = 'sw
     }
   }
 
-  throw new CliError(`未找到匹配目标 "${selector}" 的页面或 Service Worker。可运行 \`chrome-cli status\` 查看当前活跃目标。`);
+  throw new CliError(`No target matching "${selector}" found. Run \`chrome-extension-cli status\` to list active targets.`);
 }
 
 function wrapEvalExpression(expression, awaitPromise) {
@@ -208,7 +208,7 @@ export async function evalInTarget(client, {
   }, { timeoutMs: 5000 });
   const sessionId = attached.sessionId;
   if (!sessionId) {
-    throw new CliError(`无法附加到目标：${targetId}`);
+    throw new CliError(`Failed to attach to target: ${targetId}`);
   }
 
   const runRaw = async (expr) => {
@@ -246,7 +246,7 @@ export async function evalInTarget(client, {
 
     if (response.exceptionDetails) {
       const ex = response.exceptionDetails;
-      const message = ex.exception?.description || ex.text || '表达式执行抛出异常';
+      const message = ex.exception?.description || ex.text || 'Expression threw an exception';
       return {
         ok: false,
         value: undefined,
@@ -277,13 +277,13 @@ export async function evalInTarget(client, {
 export function resolveOpenUrl(rawUrl, extensionId = null) {
   const trimmed = String(rawUrl || '').trim();
   if (!trimmed) {
-    throw new CliError('请提供要打开的 URL 或扩展页面路径。');
+    throw new CliError('Please provide a URL or relative extension page path to open.');
   }
   if (/^(?:https?|chrome|chrome-extension|file|about|data):/i.test(trimmed)) {
     return trimmed;
   }
   if (!extensionId) {
-    throw new CliError(`无法解析相对路径 "${trimmed}"：未识别到扩展 ID。请提供完整 URL 或指定扩展目录。`);
+    throw new CliError(`Cannot resolve relative path "${trimmed}" without an extension ID. Pass a full URL or specify an extension directory.`);
   }
   const cleanPath = trimmed.replace(/^\/+/, '');
   return `chrome-extension://${extensionId}/${cleanPath}`;
@@ -299,7 +299,7 @@ export async function openTarget(client, {
   const created = await client.send('Target.createTarget', { url: resolvedUrl });
   const targetId = created?.targetId;
   if (!targetId) {
-    throw new CliError(`无法在 Chrome 中打开页面：${resolvedUrl}`);
+    throw new CliError(`Failed to open page in Chrome: ${resolvedUrl}`);
   }
 
   let finalUrl = resolvedUrl;
@@ -366,7 +366,7 @@ export async function captureScreenshot(client, {
     }, { timeoutMs: 5000 });
     sessionId = attached.sessionId;
     if (!sessionId) {
-      throw new CliError(`无法附加到目标页面进行截图：${targetId}`);
+      throw new CliError(`Failed to attach to target for screenshot: ${targetId}`);
     }
 
     await client.send('Page.enable', {}, { sessionId, timeoutMs: 3000 }).catch(() => {});
@@ -376,7 +376,7 @@ export async function captureScreenshot(client, {
     }, { sessionId, timeoutMs });
 
     if (!result?.data) {
-      throw new CliError('Chrome 未返回截图数据。');
+      throw new CliError('Chrome did not return screenshot data.');
     }
 
     const buffer = Buffer.from(result.data, 'base64');

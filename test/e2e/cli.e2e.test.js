@@ -83,7 +83,7 @@ test('new Chrome mode loads an extension and reloads on content changes', { time
     return;
   }
 
-  const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'chrome-cli-e2e-new-'));
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'chrome-extension-cli-e2e-new-'));
   const extensionDir = path.join(root, 'extension');
   const profileDir = path.join(root, 'profile');
   const server = await startMarkerServer();
@@ -109,7 +109,7 @@ test('new Chrome mode loads an extension and reloads on content changes', { time
   await writeExtension(extensionDir, server.port, 'v1');
   cli = spawnCli(['--headless', '--profile', profileDir, '--debounce', '60', extensionDir]);
 
-  await waitForOutput(cli.getStdout, '正在监听', { timeout: 20000 });
+  await waitForOutput(cli.getStdout, 'Watching:', { timeout: 20000 });
   const endpoint = await waitForBrowserWs(profileDir, cli.child, cli.getStderr);
   client = new CdpClient(endpoint.wsUrl);
   await client.connect();
@@ -127,7 +127,7 @@ test('new Chrome mode loads an extension and reloads on content changes', { time
 
   let stdoutCursor = cli.getStdout().length;
   await writeBackground(extensionDir, server.port, 'v2');
-  const reloadLine = await waitForOutput(cli.getStdout, '已重载', { from: stdoutCursor });
+  const reloadLine = await waitForOutput(cli.getStdout, 'Reloaded:', { from: stdoutCursor });
   stdoutCursor = reloadLine.end;
   await waitFor(() => server.markers.includes('v2'), {
     timeout: 8000,
@@ -136,11 +136,11 @@ test('new Chrome mode loads an extension and reloads on content changes', { time
 
   const stderrCursor = cli.getStderr().length;
   await fsp.writeFile(path.join(extensionDir, 'manifest.json'), '{"manifest_version":3,"name":"Broken"');
-  await waitForOutput(cli.getStderr, '重载失败', { from: stderrCursor });
+  await waitForOutput(cli.getStderr, 'Reload failed:', { from: stderrCursor });
 
   await writeBackground(extensionDir, server.port, 'v3');
   await writeManifest(extensionDir);
-  const recoveryLine = await waitForOutput(cli.getStdout, '已重载', { from: stdoutCursor });
+  const recoveryLine = await waitForOutput(cli.getStdout, 'Reloaded:', { from: stdoutCursor });
   stdoutCursor = recoveryLine.end;
   await waitFor(() => server.markers.includes('v3'), {
     timeout: 8000,
@@ -168,7 +168,7 @@ test('attach mode loads and reloads in an existing Chrome without closing it', {
     return;
   }
 
-  const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'chrome-cli-e2e-attach-'));
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'chrome-extension-cli-e2e-attach-'));
   const extensionDir = path.join(root, 'extension');
   const profileDir = path.join(root, 'profile');
   const server = await startMarkerServer();
@@ -215,7 +215,7 @@ test('attach mode loads and reloads in an existing Chrome without closing it', {
   await client.connect();
 
   cli = spawnCli(['--attach', String(endpoint.port), '--debounce', '60', extensionDir]);
-  await waitForOutput(cli.getStdout, '正在监听', { timeout: 20000 });
+  await waitForOutput(cli.getStdout, 'Watching:', { timeout: 20000 });
   await waitFor(() => server.markers.includes('attach-v1'), {
     timeout: 8000,
     description: 'attach mode background script to report attach-v1',
@@ -223,7 +223,7 @@ test('attach mode loads and reloads in an existing Chrome without closing it', {
 
   const cursor = cli.getStdout().length;
   await writeBackground(extensionDir, server.port, 'attach-v2');
-  await waitForOutput(cli.getStdout, '已重载', { from: cursor });
+  await waitForOutput(cli.getStdout, 'Reloaded:', { from: cursor });
   await waitFor(() => server.markers.includes('attach-v2'), {
     timeout: 8000,
     description: 'attach mode reloaded background script to report attach-v2',

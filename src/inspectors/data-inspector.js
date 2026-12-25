@@ -45,7 +45,7 @@ function buildSummaryExpression(previewChars) {
     const storage = {};
     for (const area of ['local', 'sync', 'session', 'managed']) {
       if (!globalThis.chrome?.storage?.[area]) {
-        storage[area] = { available: false, reason: 'storage.' + area + ' 不可用或未声明 storage 权限' };
+        storage[area] = { available: false, reason: 'storage.' + area + ' is unavailable or storage permission is not declared' };
         continue;
       }
       try {
@@ -138,7 +138,7 @@ function buildSummaryExpression(previewChars) {
 function buildIndexedDbDrillExpression({ dbName, storeName = null, key = null, limit = 10, offset = 0 }) {
   return `(async () => {
     if (typeof indexedDB === 'undefined') {
-      throw new Error('当前上下文不支持 IndexedDB');
+      throw new Error('IndexedDB is not available in this context');
     }
     const dbName = ${JSON.stringify(dbName)};
     const storeName = ${JSON.stringify(storeName)};
@@ -149,15 +149,15 @@ function buildIndexedDbDrillExpression({ dbName, storeName = null, key = null, l
     if (typeof indexedDB.databases === 'function') {
       const dbs = await indexedDB.databases();
       if (!dbs.some((d) => d.name === dbName)) {
-        throw new Error('未找到 IndexedDB 数据库：' + dbName);
+        throw new Error('IndexedDB database not found: ' + dbName);
       }
     }
 
     const db = await new Promise((resolve, reject) => {
       const req = indexedDB.open(dbName);
       req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error || new Error('无法打开数据库'));
-      req.onblocked = () => reject(new Error('数据库被阻塞'));
+      req.onerror = () => reject(req.error || new Error('Failed to open database'));
+      req.onblocked = () => reject(new Error('Database open blocked'));
     });
 
     try {
@@ -186,7 +186,7 @@ function buildIndexedDbDrillExpression({ dbName, storeName = null, key = null, l
       }
 
       if (!storeNames.includes(storeName)) {
-        throw new Error('数据库 ' + dbName + ' 中不存在对象存储：' + storeName + '（可选：' + storeNames.join(', ') + '）');
+        throw new Error('Object store "' + storeName + '" not found in database ' + dbName + ' (available: ' + storeNames.join(', ') + ')');
       }
 
       const tx = db.transaction([storeName], 'readonly');
@@ -304,7 +304,7 @@ export async function inspectExtensionData({
       if (response.exceptionDetails) {
         const detail = response.exceptionDetails.exception?.description ||
           response.exceptionDetails.text ||
-          '读取扩展数据失败';
+          'Failed to inspect extension data';
         throw new CliError(detail);
       }
 

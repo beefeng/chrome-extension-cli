@@ -38,7 +38,7 @@ export async function runEvalCommand(options) {
     if (options.json) {
       writeJson(payload);
     } else if (!result.ok) {
-      console.error(`执行异常：${result.description}`);
+      console.error(`Evaluation exception: ${result.description}`);
       if (result.exception?.stack?.length) {
         console.error(`  at ${result.exception.stack.join('\n  at ')}`);
       }
@@ -66,7 +66,7 @@ export async function runOpenCommand(options) {
     if (options.json) {
       writeJson(opened);
     } else {
-      console.log(`已打开：${opened.url}${opened.title ? ` (${opened.title})` : ''} [${opened.targetId}]`);
+      console.log(`Opened: ${opened.url}${opened.title ? ` (${opened.title})` : ''} [${opened.targetId}]`);
     }
     return EXIT_CODES.OK;
   });
@@ -96,7 +96,7 @@ export async function runActionCommand(options) {
     if (options.json) {
       writeJson(payload);
     } else {
-      console.log(`已触发扩展图标：${extension.name} -> ${target.url} [${target.targetId}]`);
+      console.log(`Triggered action: ${extension.name} -> ${target.url} [${target.targetId}]`);
     }
     return EXIT_CODES.OK;
   });
@@ -127,7 +127,7 @@ export async function runScreenshotCommand(options) {
     if (options.json) {
       writeJson(payload);
     } else {
-      console.log(`已保存截图：${result.outputPath}（${result.bytes} bytes，来源 ${target.url}）`);
+      console.log(`Saved screenshot: ${result.outputPath} (${result.bytes} bytes, source: ${target.url})`);
     }
     return EXIT_CODES.OK;
   });

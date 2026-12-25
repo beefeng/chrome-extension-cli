@@ -9,7 +9,7 @@ import {
 
 test('previewValue and byteLength handle primitives, objects, and long strings', () => {
   assert.equal(byteLength('hello'), 5);
-  assert.equal(byteLength('你好'), 6);
+  assert.equal(byteLength('café'), 5);
   assert.equal(previewValue('short text', 40), 'short text');
   assert.equal(previewValue('a'.repeat(100), 10), `${'a'.repeat(9)}…`);
   assert.equal(previewValue({ a: 1 }, 40), '{"a":1}');

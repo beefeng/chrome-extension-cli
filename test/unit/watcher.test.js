@@ -39,7 +39,7 @@ function withTimeout(promise, timeout, message) {
 }
 
 async function createExtension() {
-  const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'chrome-cli-watch-'));
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'chrome-extension-cli-watch-'));
   await fsp.writeFile(path.join(root, 'manifest.json'), '{"manifest_version":3,"name":"Watch"}\n');
   await fsp.writeFile(path.join(root, 'bg.js'), 'console.log("v1");\n');
   return root;

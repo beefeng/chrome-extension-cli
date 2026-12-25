@@ -1,9 +1,20 @@
 {
-  "name": "chrome-cli",
+  "name": "@beefeng/chrome-extension-cli",
   "version": "0.3.0",
-  "description": "Chrome extension dev & AI Agent self-testing CLI: unpacked loading, auto-reload, logs, eval, storage, data/state inspection, action, screenshot, and smoke checks.",
+  "description": "Zero-dependency Chrome extension dev & AI Agent self-testing CLI: unpacked loading, auto-reload, logs, eval, storage, data/state inspection, action, screenshot, and smoke checks.",
   "license": "MIT",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/beefeng/chrome-extension-cli.git"
+  },
+  "homepage": "https://github.com/beefeng/chrome-extension-cli#readme",
+  "bugs": {
+    "url": "https://github.com/beefeng/chrome-extension-cli/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "keywords": [
     "chrome",
     "chrome-extension",
@@ -15,7 +26,8 @@
     "debugging"
   ],
   "bin": {
-    "chrome-cli": "./bin/chrome-cli.js"
+    "chrome-extension-cli": "./bin/chrome-extension-cli.js",
+    "crx-cli": "./bin/chrome-extension-cli.js"
   },
   "exports": {
     ".": "./src/cli.js"
@@ -23,6 +35,7 @@
   "files": [
     "bin/",
     "src/",
+    "skills/",
     "README.md",
     "LICENSE"
   ],

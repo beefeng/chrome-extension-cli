@@ -40,23 +40,23 @@ function looksLikeEndpoint(value) {
 
 function parseNonNegativeInt(rawValue, flagName, unitLabel = '') {
   if (!/^\d+$/.test(rawValue)) {
-    const suffix = unitLabel ? `（${unitLabel}）` : '';
-    throw new UsageError(`${flagName} 必须是非负整数${suffix}，收到：${rawValue}`);
+    const suffix = unitLabel ? ` (${unitLabel})` : '';
+    throw new UsageError(`${flagName} must be a non-negative integer${suffix}, received: ${rawValue}`);
   }
   const value = Number(rawValue);
   if (!Number.isSafeInteger(value)) {
-    throw new UsageError(`${flagName} 数值过大：${rawValue}`);
+    throw new UsageError(`${flagName} value is too large: ${rawValue}`);
   }
   return value;
 }
 
 function parsePort(rawValue, flagName = '--port') {
   if (!/^\d+$/.test(rawValue)) {
-    throw new UsageError(`${flagName} 必须是 0-65535 之间的整数，收到：${rawValue}`);
+    throw new UsageError(`${flagName} must be an integer between 0 and 65535, received: ${rawValue}`);
   }
   const value = Number(rawValue);
   if (value < 0 || value > 65535) {
-    throw new UsageError(`${flagName} 超出有效范围（0-65535）：${rawValue}`);
+    throw new UsageError(`${flagName} is out of range (0-65535): ${rawValue}`);
   }
   return value;
 }
@@ -73,13 +73,13 @@ function createValueReader(argv, state) {
   return (flag, inlineValue) => {
     if (inlineValue !== undefined) {
       if (inlineValue === '') {
-        throw new UsageError(`${flag} 需要一个值`);
+        throw new UsageError(`${flag} requires a value`);
       }
       return inlineValue;
     }
     const next = argv[state.index + 1];
     if (next === undefined || next.startsWith('-')) {
-      throw new UsageError(`${flag} 需要一个值`);
+      throw new UsageError(`${flag} requires a value`);
     }
     state.index += 1;
     return next;
@@ -89,7 +89,7 @@ function createValueReader(argv, state) {
 function readOptionalAttach(argv, state, inlineValue) {
   if (inlineValue !== undefined) {
     if (inlineValue === '') {
-      throw new UsageError('--attach 需要一个端口或 URL');
+      throw new UsageError('--attach requires a port or URL');
     }
     return inlineValue;
   }
@@ -103,7 +103,7 @@ function readOptionalAttach(argv, state, inlineValue) {
 function readOptionalReloadTabs(argv, state, inlineValue) {
   if (inlineValue !== undefined) {
     if (inlineValue === '') {
-      throw new UsageError('--reload-tabs 不能为空');
+      throw new UsageError('--reload-tabs cannot be empty');
     }
     return inlineValue;
   }
@@ -144,7 +144,7 @@ function parseWatchArgs(argv) {
 
     if (positionalOnly || !arg.startsWith('-') || arg === '-') {
       if (options.dir !== null) {
-        throw new UsageError(`只能指定一个扩展目录，多余的参数：${arg}`);
+        throw new UsageError(`Only one extension directory may be specified; unexpected argument: ${arg}`);
       }
       options.dir = arg;
       continue;
@@ -192,7 +192,7 @@ function parseWatchArgs(argv) {
         options.profile = requireValue(flag, inlineValue);
         break;
       case '--debounce':
-        options.debounceMs = parseNonNegativeInt(requireValue(flag, inlineValue), '--debounce', '毫秒');
+        options.debounceMs = parseNonNegativeInt(requireValue(flag, inlineValue), '--debounce', 'ms');
         break;
       case '--port':
         options.port = parsePort(requireValue(flag, inlineValue), '--port');
@@ -207,7 +207,7 @@ function parseWatchArgs(argv) {
         options.attach = readOptionalAttach(argv, state, inlineValue);
         break;
       default:
-        throw new UsageError(`未知参数：${arg}`);
+        throw new UsageError(`Unknown option: ${arg}`);
     }
   }
 
@@ -216,7 +216,7 @@ function parseWatchArgs(argv) {
   }
 
   if (options.fresh && options.profile) {
-    throw new UsageError('--fresh 与 --profile 不能同时使用');
+    throw new UsageError('--fresh and --profile cannot be used together');
   }
 
   if (options.attach !== null) {
@@ -225,12 +225,12 @@ function parseWatchArgs(argv) {
       conflicts.push('port');
     }
     if (conflicts.length > 0) {
-      throw new UsageError(`--attach 不能与 ${conflicts.map((key) => `--${key}`).join('、')} 同时使用`);
+      throw new UsageError(`--attach cannot be used with ${conflicts.map((key) => `--${key}`).join(', ')}`);
     }
   }
 
   if (!options.dir) {
-    throw new UsageError('缺少扩展目录');
+    throw new UsageError('Missing extension directory');
   }
 
   return options;
@@ -265,7 +265,7 @@ function parseCheckArgs(argv) {
 
     if (positionalOnly || !arg.startsWith('-') || arg === '-') {
       if (options.dir !== null) {
-        throw new UsageError(`只能指定一个扩展目录，多余的参数：${arg}`);
+        throw new UsageError(`Only one extension directory may be specified; unexpected argument: ${arg}`);
       }
       options.dir = arg;
       continue;
@@ -328,10 +328,10 @@ function parseCheckArgs(argv) {
         options.target = requireValue(flag, inlineValue);
         break;
       case '--wait':
-        options.waitMs = parseNonNegativeInt(requireValue(flag, inlineValue), '--wait', '毫秒');
+        options.waitMs = parseNonNegativeInt(requireValue(flag, inlineValue), '--wait', 'ms');
         break;
       default:
-        throw new UsageError(`未知参数：${arg}`);
+        throw new UsageError(`Unknown option: ${arg}`);
     }
   }
 
@@ -342,12 +342,12 @@ function parseCheckArgs(argv) {
   if (options.attach !== null) {
     const conflicts = ['chrome', 'profile'].filter((key) => Boolean(options[key]));
     if (conflicts.length > 0) {
-      throw new UsageError(`--attach 不能与 ${conflicts.map((key) => `--${key}`).join('、')} 同时使用`);
+      throw new UsageError(`--attach cannot be used with ${conflicts.map((key) => `--${key}`).join(', ')}`);
     }
   }
 
   if (!options.dir) {
-    throw new UsageError('check 命令缺少扩展目录');
+    throw new UsageError('check command requires an extension directory');
   }
 
   return options;
@@ -462,74 +462,74 @@ function parseImperativeSubcommand(command, argv) {
         options.ext = requireValue(flag, inlineValue);
         break;
       case '--reload-tabs':
-        if (command !== 'reload') throw new UsageError(`未知参数：${arg}`);
+        if (command !== 'reload') throw new UsageError(`Unknown option: ${arg}`);
         options.reloadTabs = readOptionalReloadTabs(argv, state, inlineValue);
         break;
       case '--wait':
-        if (command !== 'reload') throw new UsageError(`未知参数：${arg}`);
-        options.waitMs = parseNonNegativeInt(requireValue(flag, inlineValue), '--wait', '毫秒');
+        if (command !== 'reload') throw new UsageError(`Unknown option: ${arg}`);
+        options.waitMs = parseNonNegativeInt(requireValue(flag, inlineValue), '--wait', 'ms');
         break;
       case '--duration':
-        if (command !== 'logs') throw new UsageError(`未知参数：${arg}`);
-        options.durationMs = parseNonNegativeInt(requireValue(flag, inlineValue), '--duration', '毫秒');
+        if (command !== 'logs') throw new UsageError(`Unknown option: ${arg}`);
+        options.durationMs = parseNonNegativeInt(requireValue(flag, inlineValue), '--duration', 'ms');
         break;
       case '--target':
-        if (!['eval', 'action', 'screenshot', 'state'].includes(command)) throw new UsageError(`未知参数：${arg}`);
+        if (!['eval', 'action', 'screenshot', 'state'].includes(command)) throw new UsageError(`Unknown option: ${arg}`);
         options.target = requireValue(flag, inlineValue);
         break;
       case '--timeout':
-        if (command !== 'eval') throw new UsageError(`未知参数：${arg}`);
-        options.timeoutMs = parseNonNegativeInt(requireValue(flag, inlineValue), '--timeout', '毫秒');
+        if (command !== 'eval') throw new UsageError(`Unknown option: ${arg}`);
+        options.timeoutMs = parseNonNegativeInt(requireValue(flag, inlineValue), '--timeout', 'ms');
         break;
       case '--area':
-        if (command !== 'storage') throw new UsageError(`未知参数：${arg}`);
+        if (command !== 'storage') throw new UsageError(`Unknown option: ${arg}`);
         options.area = requireValue(flag, inlineValue);
         break;
       case '--max-chars':
-        if (!['storage', 'data'].includes(command)) throw new UsageError(`未知参数：${arg}`);
+        if (!['storage', 'data'].includes(command)) throw new UsageError(`Unknown option: ${arg}`);
         options.maxChars = parseNonNegativeInt(requireValue(flag, inlineValue), '--max-chars');
         break;
       case '--out':
-        if (!['storage', 'data', 'state'].includes(command)) throw new UsageError(`未知参数：${arg}`);
+        if (!['storage', 'data', 'state'].includes(command)) throw new UsageError(`Unknown option: ${arg}`);
         options.out = requireValue(flag, inlineValue);
         break;
       case '--db':
-        if (command !== 'data') throw new UsageError(`未知参数：${arg}`);
+        if (command !== 'data') throw new UsageError(`Unknown option: ${arg}`);
         options.db = requireValue(flag, inlineValue);
         break;
       case '--store':
-        if (command !== 'data') throw new UsageError(`未知参数：${arg}`);
+        if (command !== 'data') throw new UsageError(`Unknown option: ${arg}`);
         options.store = requireValue(flag, inlineValue);
         break;
       case '--key':
-        if (command !== 'data') throw new UsageError(`未知参数：${arg}`);
+        if (command !== 'data') throw new UsageError(`Unknown option: ${arg}`);
         options.key = requireValue(flag, inlineValue);
         break;
       case '--limit':
-        if (command !== 'data') throw new UsageError(`未知参数：${arg}`);
+        if (command !== 'data') throw new UsageError(`Unknown option: ${arg}`);
         options.limit = parseNonNegativeInt(requireValue(flag, inlineValue), '--limit');
         if (options.limit < 1) {
-          throw new UsageError('--limit 必须是正整数');
+          throw new UsageError('--limit must be a positive integer');
         }
         break;
       case '--offset':
-        if (command !== 'data') throw new UsageError(`未知参数：${arg}`);
+        if (command !== 'data') throw new UsageError(`Unknown option: ${arg}`);
         options.offset = parseNonNegativeInt(requireValue(flag, inlineValue), '--offset');
         break;
       case '--selector':
-        if (command !== 'state') throw new UsageError(`未知参数：${arg}`);
+        if (command !== 'state') throw new UsageError(`Unknown option: ${arg}`);
         options.selector = requireValue(flag, inlineValue);
         break;
       case '--max-text':
-        if (command !== 'state') throw new UsageError(`未知参数：${arg}`);
+        if (command !== 'state') throw new UsageError(`Unknown option: ${arg}`);
         options.maxText = parseNonNegativeInt(requireValue(flag, inlineValue), '--max-text');
         break;
       case '--max-elements':
-        if (command !== 'state') throw new UsageError(`未知参数：${arg}`);
+        if (command !== 'state') throw new UsageError(`Unknown option: ${arg}`);
         options.maxElements = parseNonNegativeInt(requireValue(flag, inlineValue), '--max-elements');
         break;
       default:
-        throw new UsageError(`未知参数：${arg}`);
+        throw new UsageError(`Unknown option: ${arg}`);
     }
   }
 
@@ -538,57 +538,57 @@ function parseImperativeSubcommand(command, argv) {
   }
 
   if (options.attach !== null && options.profile) {
-    throw new UsageError('--attach 与 --profile 不能同时使用');
+    throw new UsageError('--attach and --profile cannot be used together');
   }
 
   if (['status', 'reload', 'logs', 'action', 'data', 'state'].includes(command)) {
     if (options.positionals.length > 1) {
-      throw new UsageError(`${command} 最多接受一个扩展目录参数，多余的参数：${options.positionals[1]}`);
+      throw new UsageError(`${command} accepts at most one extension directory; unexpected argument: ${options.positionals[1]}`);
     }
     if (options.positionals.length === 1) {
       if (options.dir) {
-        throw new UsageError('不能同时通过 --dir 和位置参数指定扩展目录');
+        throw new UsageError('Cannot specify extension directory via both --dir and a positional argument');
       }
       options.dir = options.positionals[0];
     }
     if (command === 'data') {
       if (options.store && !options.db) {
-        throw new UsageError('使用 --store 时必须同时指定 --db <数据库名>');
+        throw new UsageError('--store requires --db <name>');
       }
       if (options.key !== null && (!options.db || !options.store)) {
-        throw new UsageError('使用 --key 时必须同时指定 --db 与 --store');
+        throw new UsageError('--key requires both --db and --store');
       }
     }
   } else if (command === 'eval') {
     if (options.positionals.length === 0) {
-      throw new UsageError('eval 命令缺少要执行的 JS 表达式');
+      throw new UsageError('eval command requires a JavaScript expression');
     }
     options.expression = options.positionals.join(' ');
   } else if (command === 'open') {
     if (options.positionals.length !== 1) {
-      throw new UsageError('open 命令需要且仅需要一个 URL 或扩展相对路径');
+      throw new UsageError('open command requires exactly one URL or extension path');
     }
     options.url = options.positionals[0];
   } else if (command === 'screenshot') {
     if (options.positionals.length !== 1) {
-      throw new UsageError('screenshot 命令需要且仅需要一个输出 PNG 文件路径');
+      throw new UsageError('screenshot command requires exactly one output PNG file path');
     }
     options.outputPath = options.positionals[0];
   } else if (command === 'storage') {
     const [action, ...rest] = options.positionals;
     if (!action || !['get', 'set', 'remove', 'clear'].includes(action)) {
-      throw new UsageError('storage 子命令动作必须是 get、set、remove 或 clear');
+      throw new UsageError('storage action must be one of: get, set, remove, clear');
     }
     options.storageAction = action;
     options.storageArgs = rest;
     if (action === 'set' && rest.length !== 1 && rest.length !== 2) {
-      throw new UsageError('storage set 用法：storage set <JSON对象> 或 storage set <键名> <值>');
+      throw new UsageError('Usage: storage set <json-object> or storage set <key> <value>');
     }
     if (action === 'remove' && rest.length === 0) {
-      throw new UsageError('storage remove 至少需要一个键名');
+      throw new UsageError('storage remove requires at least one key');
     }
     if (action === 'clear' && rest.length > 0) {
-      throw new UsageError('storage clear 不接受额外的位置参数');
+      throw new UsageError('storage clear does not accept positional arguments');
     }
   }
 
@@ -600,7 +600,7 @@ export function parseArgs(argv) {
   if (first === 'help') {
     const topic = argv[1];
     if (topic && !SUBCOMMAND_HELP[topic]) {
-      throw new UsageError(`未知子命令：${topic}`);
+      throw new UsageError(`Unknown subcommand: ${topic}`);
     }
     return {
       command: topic || 'watch',

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { findChrome, readDevToolsActivePort } from '../../src/core/chrome.js';
 import { delay } from '../../src/utils/fs.js';
 
-export const binPath = fileURLToPath(new URL('../../bin/chrome-cli.js', import.meta.url));
+export const binPath = fileURLToPath(new URL('../../bin/chrome-extension-cli.js', import.meta.url));
 
 export function detectChromePath() {
   try {

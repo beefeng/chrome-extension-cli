@@ -322,7 +322,7 @@ export async function inspectPageState({
   }, { timeoutMs: 5000 });
   const sessionId = attached?.sessionId;
   if (!sessionId) {
-    throw new CliError(`无法附加到页面目标：${target.targetId}`);
+    throw new CliError(`Failed to attach to page target: ${target.targetId}`);
   }
 
   try {
@@ -335,13 +335,13 @@ export async function inspectPageState({
     if (response.exceptionDetails) {
       const detail = response.exceptionDetails.exception?.description ||
         response.exceptionDetails.text ||
-        '采集页面状态失败';
+        'Failed to inspect page state';
       throw new CliError(detail);
     }
 
     const value = response.result?.value;
     if (value?.selectorNotFound) {
-      throw new CliError(`页面 ${target.url} 中未找到匹配选择器 "${selector}" 的元素`);
+      throw new CliError(`No element matching selector "${selector}" found on ${target.url}`);
     }
 
     return {

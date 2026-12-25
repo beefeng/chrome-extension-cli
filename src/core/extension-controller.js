@@ -69,7 +69,7 @@ export class ExtensionController {
     if (extensionId) {
       const matched = extensions.find((item) => item.id === extensionId);
       if (!matched) {
-        throw new CliError(`未在当前 Chrome 中找到扩展 ID：${extensionId}`);
+        throw new CliError(`Extension ID not found in running Chrome: ${extensionId}`);
       }
       this.extension = matched;
       return matched;
@@ -78,7 +78,7 @@ export class ExtensionController {
     if (realExtensionDir) {
       const matched = extensions.find((item) => samePath(item.path, realExtensionDir));
       if (!matched) {
-        throw new CliError(`未在当前 Chrome 中找到该目录对应的扩展：${realExtensionDir}`);
+        throw new CliError(`No installed extension matches directory: ${realExtensionDir}`);
       }
       this.extension = matched;
       return matched;
@@ -90,12 +90,12 @@ export class ExtensionController {
       return unpacked[0];
     }
     if (unpacked.length === 0) {
-      throw new CliError('当前 Chrome 中没有已加载的未打包扩展。请先加载扩展或传入扩展目录。');
+      throw new CliError('No unpacked extension is currently loaded in Chrome. Load one first or pass an extension directory.');
     }
 
     const list = unpacked.map((item) => `  - ${item.name} (${item.id})${item.path ? ` -> ${item.path}` : ''}`);
     throw new CliError(
-      `当前 Chrome 中加载了多个未打包扩展，请使用 --ext <ID> 或传入扩展目录：\n${list.join('\n')}`,
+      `Multiple unpacked extensions are loaded in Chrome. Specify --ext <id> or pass an extension directory:\n${list.join('\n')}`,
     );
   }
 
@@ -140,7 +140,7 @@ export class ExtensionController {
       background: true,
     });
     if (!created.targetId) {
-      throw new CliError('无法在 Chrome 中打开 chrome://extensions 页面');
+      throw new CliError('Failed to open chrome://extensions in Chrome');
     }
 
     const { sessionId } = await this.client.send('Target.attachToTarget', {
@@ -148,7 +148,7 @@ export class ExtensionController {
       flatten: true,
     });
     if (!sessionId) {
-      throw new CliError('无法附加到 chrome://extensions 页面');
+      throw new CliError('Failed to attach to chrome://extensions page');
     }
 
     this.targetId = created.targetId;
@@ -203,8 +203,8 @@ export class ExtensionController {
       await sleep(100);
     }
 
-    const suffix = lastError ? `：${errorMessage(lastError)}` : '';
-    throw new CliError(`等待 chrome://extensions 页面就绪超时（10 秒）${suffix}`);
+    const suffix = lastError ? `: ${errorMessage(lastError)}` : '';
+    throw new CliError(`Timed out waiting for chrome://extensions to become ready (10s)${suffix}`);
   }
 
   async sendEvaluate(expression, { awaitPromise = true, returnByValue = true, timeoutMs = 10000 } = {}) {
@@ -222,8 +222,8 @@ export class ExtensionController {
     if (response.exceptionDetails) {
       const detail = response.exceptionDetails.exception?.description ||
         response.exceptionDetails.text ||
-        '未知错误';
-      throw new CliError(`chrome://extensions 页面脚本执行失败：${detail}`);
+        'Unknown error';
+      throw new CliError(`Script evaluation failed on chrome://extensions: ${detail}`);
     }
     return response.result?.value;
   }
@@ -241,7 +241,7 @@ export class ExtensionController {
         throw error;
       }
     }
-    throw new CliError('chrome://extensions 页面不可用。');
+    throw new CliError('chrome://extensions page is unavailable.');
   }
 
   isSessionError(error) {
@@ -286,9 +286,9 @@ export class ExtensionController {
 
     if (!result?.enabled) {
       const reason = result?.controlledByPolicy
-        ? '（被企业策略限制）'
-        : (result?.error ? `：${result.error}` : '');
-      throw new CliError(`无法开启 Chrome 扩展开发者模式${reason}。`);
+        ? ' (restricted by enterprise policy)'
+        : (result?.error ? `: ${result.error}` : '');
+      throw new CliError(`Failed to enable Chrome extension developer mode${reason}.`);
     }
   }
 
@@ -326,7 +326,7 @@ export class ExtensionController {
     } catch (error) {
       if (isMethodNotFound(error)) {
         throw new CliError(
-          '当前 Chrome 不支持通过 CDP 动态加载未打包扩展。\n请升级到支持 Extensions.loadUnpacked 的新版 Chrome，或先在 Chrome 中手动加载该扩展再使用 --attach。',
+          'This Chrome version does not support loading unpacked extensions via CDP.\nUpgrade to a newer Chrome supporting Extensions.loadUnpacked, or load the extension manually in chrome://extensions and use --attach.',
           { cause: error },
         );
       }
@@ -338,12 +338,12 @@ export class ExtensionController {
       }
 
       const message = error instanceof CdpError ? error.detail || error.message : errorMessage(error);
-      throw new CliError(`加载扩展失败：${message}`, { cause: error });
+      throw new CliError(`Failed to load extension: ${message}`, { cause: error });
     }
 
     const extensionId = result?.id;
     if (!extensionId) {
-      throw new CliError('加载扩展失败：Chrome 未返回扩展 ID。');
+      throw new CliError('Failed to load extension: Chrome did not return an extension ID.');
     }
 
     let extensionInfo = null;
@@ -375,7 +375,7 @@ export class ExtensionController {
 
   async reload() {
     if (!this.extension?.id) {
-      throw new CliError('扩展尚未加载，无法重载。');
+      throw new CliError('Extension is not loaded yet and cannot be reloaded.');
     }
 
     const extensionId = JSON.stringify(this.extension.id);
@@ -398,14 +398,14 @@ export class ExtensionController {
     })()`, { timeoutMs: 15000 });
 
     if (!result?.ok) {
-      throw new CliError(`重载失败：${result?.error || '未知错误'}`);
+      throw new CliError(`Reload failed: ${result?.error || 'Unknown error'}`);
     }
     return this.extension;
   }
 
   async getExtensionDetails(extensionId = this.extension?.id) {
     if (!extensionId) {
-      throw new CliError('未指定扩展 ID，无法读取扩展详情。');
+      throw new CliError('Extension ID is required to inspect extension details.');
     }
     const idJson = JSON.stringify(extensionId);
     const details = await this.evaluate(`(async () => {
@@ -467,14 +467,14 @@ export class ExtensionController {
     })()`);
 
     if (!details) {
-      throw new CliError(`未在 Chrome 中找到扩展信息：${extensionId}`);
+      throw new CliError(`Extension info not found in Chrome: ${extensionId}`);
     }
     return details;
   }
 
   async clearExtensionErrors(extensionId = this.extension?.id) {
     if (!extensionId) {
-      throw new CliError('未指定扩展 ID，无法清理错误。');
+      throw new CliError('Extension ID is required to clear extension errors.');
     }
     const idJson = JSON.stringify(extensionId);
     const result = await this.evaluate(`(async () => {
@@ -486,7 +486,7 @@ export class ExtensionController {
       }
     })()`);
     if (!result?.ok) {
-      throw new CliError(`清理扩展错误失败：${result?.error || '未知错误'}`);
+      throw new CliError(`Failed to clear extension errors: ${result?.error || 'Unknown error'}`);
     }
   }
 
@@ -544,7 +544,7 @@ export class ExtensionController {
   validateStorageArea(area) {
     const normalized = String(area || 'local').toLowerCase();
     if (!VALID_STORAGE_AREAS.has(normalized)) {
-      throw new CliError(`无效的 storage 区域：${area}（可选：local、sync、session、managed）`);
+      throw new CliError(`Invalid storage area: ${area} (expected: local, sync, session, managed)`);
     }
     return normalized;
   }
@@ -638,7 +638,7 @@ export class ExtensionController {
 
     if (!preferred) {
       throw new CliError(
-        `未找到扩展 ${extensionId} 的活跃目标（Service Worker 或扩展页面），且自动唤醒未成功。可先打开扩展页面（如 \`chrome-cli open options.html\`）或重新加载扩展。`,
+        `No active target (Service Worker or extension page) found for extension ${extensionId}, and auto-wake did not succeed. Open an extension page (e.g. \`chrome-extension-cli open options.html\`) or reload the extension.`,
       );
     }
 
@@ -651,7 +651,7 @@ export class ExtensionController {
       if (tempTargetId) {
         await this.client.send('Target.closeTarget', { targetId: tempTargetId }, { timeoutMs: 1000 }).catch(() => {});
       }
-      throw new CliError(`无法附加到扩展目标：${preferred.url}`);
+      throw new CliError(`Failed to attach to extension target: ${preferred.url}`);
     }
 
     try {
@@ -668,7 +668,7 @@ export class ExtensionController {
     const response = await this.client.send('Runtime.evaluate', {
       expression: `(async () => {
         if (!globalThis.chrome?.storage?.[${JSON.stringify(area)}]) {
-          throw new Error("扩展未声明 storage 权限或当前上下文不可访问 chrome.storage.${area}");
+          throw new Error("Extension lacks storage permission or chrome.storage.${area} is unavailable in this context");
         }
         return await (${expression});
       })()`,
@@ -677,7 +677,7 @@ export class ExtensionController {
     }, { sessionId, timeoutMs: 10000 });
 
     if (response.exceptionDetails) {
-      const detail = response.exceptionDetails.exception?.description || response.exceptionDetails.text || '未知错误';
+      const detail = response.exceptionDetails.exception?.description || response.exceptionDetails.text || 'Unknown error';
       throw new CliError(detail);
     }
     return response.result?.value;
@@ -685,7 +685,7 @@ export class ExtensionController {
 
   async storageGet({ extensionId = this.extension?.id, area = 'local', keys = null, manifestMetadata = null } = {}) {
     if (!extensionId) {
-      throw new CliError('未指定扩展 ID，无法读取 storage。');
+      throw new CliError('Extension ID is required to read storage.');
     }
     const storageArea = this.validateStorageArea(area);
     const params = { id: extensionId, storageArea };
@@ -701,18 +701,18 @@ export class ExtensionController {
           const arg = params.keys ? JSON.stringify(params.keys) : 'null';
           return (await this.evalStorageFallback(sessionId, storageArea, `chrome.storage[${JSON.stringify(storageArea)}].get(${arg})`)) ?? {};
         }
-        throw new CliError(`读取 storage 失败：${errorMessage(error)}`, { cause: error });
+        throw new CliError(`Failed to read storage: ${errorMessage(error)}`, { cause: error });
       }
     }, { manifestMetadata });
   }
 
   async storageSet({ extensionId = this.extension?.id, area = 'local', values, manifestMetadata = null } = {}) {
     if (!extensionId) {
-      throw new CliError('未指定扩展 ID，无法写入 storage。');
+      throw new CliError('Extension ID is required to write storage.');
     }
     const storageArea = this.validateStorageArea(area);
     if (!values || typeof values !== 'object' || Array.isArray(values)) {
-      throw new CliError('storage set 需要一个 JSON 对象作为写入内容。');
+      throw new CliError('storage set requires a JSON object.');
     }
     return this.withExtensionTargetSession(extensionId, async (sessionId) => {
       try {
@@ -726,18 +726,18 @@ export class ExtensionController {
           await this.evalStorageFallback(sessionId, storageArea, `chrome.storage[${JSON.stringify(storageArea)}].set(${JSON.stringify(values)})`);
           return;
         }
-        throw new CliError(`写入 storage 失败：${errorMessage(error)}`, { cause: error });
+        throw new CliError(`Failed to write storage: ${errorMessage(error)}`, { cause: error });
       }
     }, { manifestMetadata });
   }
 
   async storageRemove({ extensionId = this.extension?.id, area = 'local', keys = [], manifestMetadata = null } = {}) {
     if (!extensionId) {
-      throw new CliError('未指定扩展 ID，无法删除 storage 键。');
+      throw new CliError('Extension ID is required to remove storage keys.');
     }
     const storageArea = this.validateStorageArea(area);
     if (!Array.isArray(keys) || keys.length === 0) {
-      throw new CliError('storage remove 至少需要指定一个键名。');
+      throw new CliError('storage remove requires at least one key.');
     }
     return this.withExtensionTargetSession(extensionId, async (sessionId) => {
       try {
@@ -751,14 +751,14 @@ export class ExtensionController {
           await this.evalStorageFallback(sessionId, storageArea, `chrome.storage[${JSON.stringify(storageArea)}].remove(${JSON.stringify(keys)})`);
           return;
         }
-        throw new CliError(`删除 storage 失败：${errorMessage(error)}`, { cause: error });
+        throw new CliError(`Failed to remove storage keys: ${errorMessage(error)}`, { cause: error });
       }
     }, { manifestMetadata });
   }
 
   async storageClear({ extensionId = this.extension?.id, area = 'local', manifestMetadata = null } = {}) {
     if (!extensionId) {
-      throw new CliError('未指定扩展 ID，无法清空 storage。');
+      throw new CliError('Extension ID is required to clear storage.');
     }
     const storageArea = this.validateStorageArea(area);
     return this.withExtensionTargetSession(extensionId, async (sessionId) => {
@@ -772,7 +772,7 @@ export class ExtensionController {
           await this.evalStorageFallback(sessionId, storageArea, `chrome.storage[${JSON.stringify(storageArea)}].clear()`);
           return;
         }
-        throw new CliError(`清空 storage 失败：${errorMessage(error)}`, { cause: error });
+        throw new CliError(`Failed to clear storage: ${errorMessage(error)}`, { cause: error });
       }
     }, { manifestMetadata });
   }
@@ -815,10 +815,10 @@ export class ExtensionController {
 
   async triggerAction({ extensionId = this.extension?.id, targetId, targetUrl = null }) {
     if (!extensionId) {
-      throw new CliError('未指定扩展 ID，无法触发扩展图标。');
+      throw new CliError('Extension ID is required to trigger the extension action.');
     }
     if (!targetId) {
-      throw new CliError('未找到可触发扩展图标的目标标签页。');
+      throw new CliError('No target tab available to trigger the extension action.');
     }
     const tabTargetId = await this.resolveTabTargetId(targetId, targetUrl);
     try {
@@ -828,9 +828,9 @@ export class ExtensionController {
       });
     } catch (error) {
       if (isMethodNotFound(error)) {
-        throw new CliError('当前 Chrome 不支持 CDP Extensions.triggerAction，请升级 Chrome。', { cause: error });
+        throw new CliError('This Chrome version does not support CDP Extensions.triggerAction. Please upgrade Chrome.', { cause: error });
       }
-      throw new CliError(`触发扩展图标失败：${errorMessage(error)}`, { cause: error });
+      throw new CliError(`Failed to trigger extension action: ${errorMessage(error)}`, { cause: error });
     }
   }
 

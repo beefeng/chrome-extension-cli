@@ -9,7 +9,7 @@ function sanitizeWsUrl(value) {
     url.hash = '';
     return url.toString();
   } catch {
-    return 'Chrome 调试端点';
+    return 'Chrome debug endpoint';
   }
 }
 
@@ -69,7 +69,7 @@ export class CdpClient {
       return this;
     }
     if (typeof WebSocket === 'undefined') {
-      throw new CliError('当前 Node.js 不提供 WebSocket，请升级到 Node.js 22 或更高版本。');
+      throw new CliError('Global WebSocket is unavailable; please upgrade to Node.js 22 or newer.');
     }
 
     await new Promise((resolve, reject) => {
@@ -77,7 +77,7 @@ export class CdpClient {
       try {
         socket = new WebSocket(this.wsUrl);
       } catch (error) {
-        reject(new CliError(`无效的 Chrome 调试地址：${errorMessage(error)}`));
+        reject(new CliError(`Invalid Chrome debug URL: ${errorMessage(error)}`));
         return;
       }
       this.socket = socket;
@@ -102,13 +102,13 @@ export class CdpClient {
         if (settled) return;
         settled = true;
         cleanup();
-        reject(new CliError(`无法连接 Chrome 调试端点：${this.displayUrl}`));
+        reject(new CliError(`Failed to connect to Chrome debug endpoint: ${this.displayUrl}`));
       };
       const onClose = () => {
         if (settled) return;
         settled = true;
         cleanup();
-        reject(new CliError(`Chrome 调试连接已关闭：${this.displayUrl}`));
+        reject(new CliError(`Chrome debug connection closed: ${this.displayUrl}`));
       };
 
       socket.addEventListener('open', onOpen);
@@ -124,7 +124,7 @@ export class CdpClient {
           socket.close();
         } catch {
         }
-        reject(new CliError(`连接 Chrome 调试端点超时：${this.displayUrl}`));
+        reject(new CliError(`Timed out connecting to Chrome debug endpoint: ${this.displayUrl}`));
       }, 5000);
     });
 
@@ -190,13 +190,13 @@ export class CdpClient {
       return;
     }
     this.closed = true;
-    this.rejectPending(new CliError('Chrome 调试连接已关闭'));
+    this.rejectPending(new CliError('Chrome debug connection closed'));
     this._onClose?.();
   }
 
   send(method, params = {}, { sessionId, timeoutMs = this.defaultTimeoutMs } = {}) {
     if (!this.socket || this.socket.readyState !== WebSocket.OPEN || this.closed) {
-      return Promise.reject(new CliError(`Chrome 调试连接未打开：${this.displayUrl}`));
+      return Promise.reject(new CliError(`Chrome debug connection is not open: ${this.displayUrl}`));
     }
 
     const id = this.nextId;
@@ -209,7 +209,7 @@ export class CdpClient {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        reject(new CliError(`Chrome 调试请求超时：${method}`));
+        reject(new CliError(`Chrome debug request timed out: ${method}`));
       }, timeoutMs);
 
       this.pending.set(id, { resolve, reject, timer, method });
@@ -218,7 +218,7 @@ export class CdpClient {
       } catch (error) {
         clearTimeout(timer);
         this.pending.delete(id);
-        reject(new CliError(`向 Chrome 发送调试请求失败：${errorMessage(error)}`, { cause: error }));
+        reject(new CliError(`Failed to send Chrome debug request: ${errorMessage(error)}`, { cause: error }));
       }
     });
   }
@@ -236,7 +236,7 @@ export class CdpClient {
       return;
     }
     this.closed = true;
-    this.rejectPending(new CliError('Chrome 调试连接已关闭'));
+    this.rejectPending(new CliError('Chrome debug connection closed'));
     if (this.socket) {
       try {
         this.socket.close();

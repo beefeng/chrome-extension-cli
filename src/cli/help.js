@@ -9,219 +9,220 @@ export const DEFAULT_DATA_MAX_CHARS = 4000;
 export const DEFAULT_STATE_MAX_TEXT = 2000;
 export const DEFAULT_STATE_MAX_ELEMENTS = 80;
 
-export const HELP_TEXT = `chrome-cli — Chrome 扩展开发调试与 AI Agent 自测闭环 CLI
+export const HELP_TEXT = `chrome-extension-cli (alias: crx-cli) — Chrome extension dev & AI Agent self-testing CLI
 
-用法:
-  chrome-cli [选项] <扩展目录>                启动监听并在文件变化时自动重载（等同 watch）
-  chrome-cli <子命令> [选项] [参数]           执行单次自测、状态检查、日志、求值等调试命令
-  chrome-cli help [子命令]                    显示全局或指定子命令的帮助信息
+Usage:
+  crx-cli [options] <ext-dir>                      Launch/attach Chrome and auto-reload on file changes (watch)
+  crx-cli <command> [options] [args]               Run smoke checks, inspection, logs, eval, or debugging commands
+  crx-cli help [command]                           Show global or subcommand help
+  (Full command name: chrome-extension-cli)
 
-子命令:
-  watch <扩展目录>             加载扩展并监听文件变化自动重载（默认命令）
-  check <扩展目录>             一键无头冒烟检查（加载、打开页面、采集错误/日志、可选 --eval 断言）
-  status [扩展目录]            查看运行中扩展的状态、活跃目标、manifest/runtime 错误与警告
-  reload [扩展目录]            手动触发一次扩展重载，可选自动刷新匹配标签页并返回错误检查结果
-  logs [扩展目录]              采集或流式跟踪（-f）扩展 SW/页面/网页的 console 与未捕获异常
-  eval <JS表达式>              在扩展 SW、扩展页或网页上下文中执行 JS 表达式并返回结果
-  storage <动作> [参数]        读写扩展 chrome.storage（get / set / remove / clear）
-  data [扩展目录]              渐进式查看扩展数据（默认轻量索引，支持 --db/--store 分页钻取）
-  state [扩展目录]             采集页面结构化状态（文本/交互控件/Shadow DOM/存储索引，支持 --selector）
-  open <URL|扩展相对路径>      在运行中的 Chrome 打开网页或扩展页（如 sidepanel.html）
-  action [扩展目录]            触发当前/指定标签页上的扩展工具栏图标（Extensions.triggerAction）
-  screenshot <输出PNG路径>     对扩展页或网页截图，供人工或视觉 Agent 检查 UI
+Commands:
+  watch <ext-dir>              Load an unpacked extension and auto-reload on content changes (default)
+  check <ext-dir>              One-shot headless smoke test (load, open pages, collect errors/logs, optional --eval)
+  status [ext-dir]             Show extension status, active targets, and manifest/runtime errors
+  reload [ext-dir]             Reload the extension on a running Chrome with optional tab refresh
+  logs [ext-dir]               Collect or stream (-f) console logs and uncaught exceptions
+  eval <expression>            Evaluate JS in a Service Worker, extension page, or web tab (top-level await supported)
+  storage <action> [args]      Read/write chrome.storage (get / set / remove / clear)
+  data [ext-dir]               Progressively inspect extension data (summary index + IndexedDB drill-down)
+  state [ext-dir]              Capture structured page state (text, interactive elements, Shadow DOM, webStorage)
+  open <url|ext-path>          Open a URL or extension page (e.g. sidepanel.html) in running Chrome
+  action [ext-dir]             Trigger the extension toolbar icon on a tab (Extensions.triggerAction)
+  screenshot <out.png>         Capture a PNG screenshot of an extension page or web tab
 
-watch 常用选项:
-  --attach [端口|URL]          附加到已开启远程调试的现有 Chrome（默认 127.0.0.1:9222）
-  --chrome <路径>              新开 Chrome 时使用的 Chrome/Chromium 可执行文件
-  --profile <目录>             新开 Chrome 时使用的用户数据目录
-  --fresh                      新开 Chrome 时使用临时配置目录，退出后删除
-  --headless                   以无界面模式启动新 Chrome（适合 CI）
-  --port <端口>                新开 Chrome 时固定远程调试端口（默认随机）
-  --url <URL>                  启动后自动打开的页面（可重复传入）
-  --reload-tabs [规则]         重载后自动刷新匹配标签页（默认 auto 按 content_scripts 匹配，或 all/模式）
-  --logs                       监听期间实时输出扩展日志与异常
-  --include-pages              配合 --logs 同时采集普通网页的 console/异常
-  --debounce <毫秒>            文件变化后的去抖时间（默认 ${DEFAULT_DEBOUNCE_MS}）
-  --json                       以 NDJSON 结构化输出事件
-  -h, --help                   显示帮助（支持 chrome-cli help <子命令> 或 <子命令> --help）
-  -v, --version                显示版本
+Watch Options:
+  --attach [port|url]          Attach to an existing Chrome with remote debugging (default: 127.0.0.1:9222)
+  --chrome <path>              Path to Chrome/Chromium executable when launching a new instance
+  --profile <dir>              Dedicated user data directory when launching Chrome
+  --fresh                      Use a temporary profile directory and remove it on exit
+  --headless                   Launch Chrome in headless mode (--headless=new)
+  --port <port>                Pin remote debugging port when launching Chrome (default: random)
+  --url <url>                  Open URL(s) after loading the extension (repeatable)
+  --reload-tabs [rule]         Reload matching web tabs after extension reload (default: auto, or all/pattern)
+  --logs                       Stream extension console logs and exceptions while watching
+  --include-pages              Include non-extension web page logs when --logs is enabled
+  --debounce <ms>              File change debounce delay in milliseconds (default: ${DEFAULT_DEBOUNCE_MS})
+  --json                       Emit machine-readable NDJSON events
+  -h, --help                   Show help (also: chrome-extension-cli help <command>)
+  -v, --version                Show version
 
-示例:
-  chrome-cli ./dist --logs --reload-tabs
-  chrome-cli check ./dist --url http://127.0.0.1:3000 --eval "Boolean(chrome.runtime.id)" --json
-  chrome-cli data --json
-  chrome-cli state --target sidepanel --json
-  chrome-cli eval --target sw "await chrome.storage.local.get()" --json`;
+Examples:
+  chrome-extension-cli ./dist --logs --reload-tabs
+  chrome-extension-cli check ./dist --url http://127.0.0.1:3000 --eval "Boolean(chrome.runtime.id)" --json
+  chrome-extension-cli data --json
+  chrome-extension-cli state --target sidepanel --json
+  chrome-extension-cli eval --target sw "await chrome.storage.local.get()" --json`;
 
 export const SUBCOMMAND_HELP = {
   watch: HELP_TEXT,
-  check: `chrome-cli check — 一键无头加载扩展并校验错误、日志与自定义断言
+  check: `chrome-extension-cli check — One-shot headless smoke test and assertion runner
 
-用法:
-  chrome-cli check [选项] <扩展目录>
+Usage:
+  chrome-extension-cli check [options] <ext-dir>
 
-选项:
-  --attach [端口|URL]          附加到现有 Chrome 检查（默认新开临时无头 Chrome）
-  --chrome <路径>              Chrome/Chromium 可执行文件路径
-  --profile <目录>             使用指定配置目录（默认使用临时目录并在退出后删除）
-  --headed                     以有界面模式运行（默认无头）
-  --headless                   以无界面模式运行（默认）
-  --url <URL>                  加载后打开的测试网页（可重复）
-  --open <相对路径>            加载后打开的扩展页面，如 sidepanel.html、options.html（可重复）
-  --trigger-action             在首个打开的测试网页上触发一次扩展图标点击
-  --eval <表达式>              等待后在目标上下文中执行断言表达式（抛错或返回 false 判失败）
-  --target <目标>              --eval 执行目标（默认 sw，可选 options/sidepanel/popup/active/URL子串）
-  --wait <毫秒>                加载后观察日志与错误的等待时长（默认 ${DEFAULT_CHECK_WAIT_MS}）
-  --no-fail-on-console-error   不把 console.error 视为检查失败（默认视作失败）
-  --json                       以 JSON 格式输出完整检查报告`,
+Options:
+  --attach [port|url]          Check against an existing Chrome instead of launching a fresh headless instance
+  --chrome <path>              Path to Chrome/Chromium executable
+  --profile <dir>              Use a specific profile directory (default: temporary profile removed on exit)
+  --headed                     Launch Chrome with a visible window (default: headless)
+  --headless                   Launch Chrome in headless mode (default)
+  --url <url>                  Open a test web URL after loading the extension (repeatable)
+  --open <rel-path>            Open an extension page such as sidepanel.html or options.html (repeatable)
+  --trigger-action             Trigger the extension toolbar icon on the first opened web tab
+  --eval <expression>          Evaluate an assertion expression after waiting (fails on throw or false)
+  --target <target>            Target for --eval (default: sw; also options/sidepanel/popup/active/URL substring)
+  --wait <ms>                  Observation window in milliseconds after load (default: ${DEFAULT_CHECK_WAIT_MS})
+  --no-fail-on-console-error   Do not fail the check on extension console.error logs
+  --json                       Output full check report as JSON`,
 
-  status: `chrome-cli status — 查看扩展状态、活跃目标与 Chrome 错误记录
+  status: `chrome-extension-cli status — Inspect extension status, active targets, and Chrome errors
 
-用法:
-  chrome-cli status [选项] [扩展目录]
+Usage:
+  chrome-extension-cli status [options] [ext-dir]
 
-选项:
-  --attach [端口|URL]          指定 Chrome 调试端点（省略时自动发现运行中的 chrome-cli 会话）
-  --profile <目录>             通过配置目录定位运行中的 Chrome
-  --ext <扩展ID>               显式指定扩展 ID
-  --clear-errors               查看后清空 Chrome 记录的扩展错误
-  --json                       以 JSON 格式输出`,
+Options:
+  --attach [port|url]          Chrome debugging endpoint (auto-discovers active session if omitted)
+  --profile <dir>              Locate running Chrome via its profile directory
+  --ext <id>                   Explicit extension ID
+  --clear-errors               Clear Chrome-recorded extension errors after reading
+  --json                       Output JSON`,
 
-  reload: `chrome-cli reload — 对运行中的 Chrome 手动触发扩展重载并返回错误检查
+  reload: `chrome-extension-cli reload — Trigger an on-demand extension reload and check for errors
 
-用法:
-  chrome-cli reload [选项] [扩展目录]
+Usage:
+  chrome-extension-cli reload [options] [ext-dir]
 
-选项:
-  --attach [端口|URL]          指定 Chrome 调试端点（省略时自动发现）
-  --profile <目录>             通过配置目录定位运行中的 Chrome
-  --ext <扩展ID>               显式指定扩展 ID
-  --reload-tabs [规则]         重载后自动刷新匹配网页（默认 auto，可选 all 或 URL 匹配模式）
-  --wait <毫秒>                重载后等待收集错误的时间（默认 ${DEFAULT_RELOAD_WAIT_MS}）
-  --json                       以 JSON 格式输出`,
+Options:
+  --attach [port|url]          Chrome debugging endpoint (auto-discovers active session if omitted)
+  --profile <dir>              Locate running Chrome via its profile directory
+  --ext <id>                   Explicit extension ID
+  --reload-tabs [rule]         Reload matching web tabs after reload (default: auto, or all/URL pattern)
+  --wait <ms>                  Wait time in ms after reload before checking errors (default: ${DEFAULT_RELOAD_WAIT_MS})
+  --json                       Output JSON`,
 
-  logs: `chrome-cli logs — 采集或实时跟踪扩展日志与异常
+  logs: `chrome-extension-cli logs — Collect or stream extension console logs and uncaught exceptions
 
-用法:
-  chrome-cli logs [选项] [扩展目录]
+Usage:
+  chrome-extension-cli logs [options] [ext-dir]
 
-选项:
-  --attach [端口|URL]          指定 Chrome 调试端点（省略时自动发现）
-  --profile <目录>             通过配置目录定位运行中的 Chrome
-  --ext <扩展ID>               显式指定扩展 ID
-  -f, --follow                 持续跟踪日志直到 Ctrl+C
-  --duration <毫秒>            非 follow 模式的采集时长（默认 ${DEFAULT_LOGS_DURATION_MS}，0 表示仅读当前错误）
-  --include-pages              同时采集普通网页标签页的 console 与异常（便于调试 content script）
-  --clear-errors               采集完成后清空 Chrome 记录的扩展错误
-  --json                       输出 JSON（--follow 时为 NDJSON）`,
+Options:
+  --attach [port|url]          Chrome debugging endpoint (auto-discovers active session if omitted)
+  --profile <dir>              Locate running Chrome via its profile directory
+  --ext <id>                   Explicit extension ID
+  -f, --follow                 Stream logs continuously until Ctrl+C
+  --duration <ms>              Collection duration in ms when not following (default: ${DEFAULT_LOGS_DURATION_MS}; 0 = errors only)
+  --include-pages              Include non-extension web page console logs and exceptions
+  --clear-errors               Clear Chrome-recorded extension errors after reading
+  --json                       Output JSON (NDJSON with --follow)`,
 
-  eval: `chrome-cli eval — 在扩展 Service Worker、扩展页或网页中执行 JS 表达式
+  eval: `chrome-extension-cli eval — Evaluate a JavaScript expression in an extension or page context
 
-用法:
-  chrome-cli eval [选项] <JS表达式>
+Usage:
+  chrome-extension-cli eval [options] <expression>
 
-选项:
-  --target <目标>              执行目标：sw（默认）、options、sidepanel、popup、active、targetId 或 URL 子串
-  --attach [端口|URL]          指定 Chrome 调试端点（省略时自动发现）
-  --profile <目录>             通过配置目录定位运行中的 Chrome
-  --dir <扩展目录>             指定扩展目录以匹配会话/扩展
-  --ext <扩展ID>               显式指定扩展 ID
-  --no-await                   不自动等待 Promise 返回值
-  --timeout <毫秒>             执行超时时间（默认 ${DEFAULT_EVAL_TIMEOUT_MS}）
-  --json                       以 JSON 格式输出执行结果`,
+Options:
+  --target <target>            Target context: sw (default), options, sidepanel, popup, active, targetId, or URL substring
+  --attach [port|url]          Chrome debugging endpoint (auto-discovers active session if omitted)
+  --profile <dir>              Locate running Chrome via its profile directory
+  --dir <ext-dir>              Extension directory for session/extension matching
+  --ext <id>                   Explicit extension ID
+  --no-await                   Do not await returned Promises
+  --timeout <ms>               Evaluation timeout in ms (default: ${DEFAULT_EVAL_TIMEOUT_MS})
+  --json                       Output JSON`,
 
-  storage: `chrome-cli storage — 读写扩展 chrome.storage 数据
+  storage: `chrome-extension-cli storage — Read and write chrome.storage data
 
-用法:
-  chrome-cli storage get [键名...] [选项]
-  chrome-cli storage set <JSON对象> [选项]
-  chrome-cli storage set <键名> <值> [选项]
-  chrome-cli storage remove <键名...> [选项]
-  chrome-cli storage clear [选项]
+Usage:
+  chrome-extension-cli storage get [keys...] [options]
+  chrome-extension-cli storage set <json-object> [options]
+  chrome-extension-cli storage set <key> <value> [options]
+  chrome-extension-cli storage remove <keys...> [options]
+  chrome-extension-cli storage clear [options]
 
-选项:
-  --area <区域>                storage 区域：local（默认）、sync、session、managed
-  --summary                    get 时仅输出 key/类型/字节数/短预览索引（防止大数据刷屏）
-  --max-chars <字符数>         get 时限制单个值的最大字符数，超出截断（0 表示不截断）
-  --out <文件路径>             get 时将完整 JSON 写入文件而非直接输出到终端
-  --attach [端口|URL]          指定 Chrome 调试端点（省略时自动发现）
-  --profile <目录>             通过配置目录定位运行中的 Chrome
-  --dir <扩展目录>             指定扩展目录以匹配会话/扩展
-  --ext <扩展ID>               显式指定扩展 ID
-  --json                       以 JSON 格式输出`,
+Options:
+  --area <area>                Storage area: local (default), sync, session, managed
+  --summary                    For get: return lightweight key/type/bytes/preview index only
+  --max-chars <n>              For get: truncate values larger than n chars (0 = unlimited)
+  --out <file>                 For get: write full JSON output to a file instead of stdout
+  --attach [port|url]          Chrome debugging endpoint (auto-discovers active session if omitted)
+  --profile <dir>              Locate running Chrome via its profile directory
+  --dir <ext-dir>              Extension directory for session/extension matching
+  --ext <id>                   Explicit extension ID
+  --json                       Output JSON`,
 
-  data: `chrome-cli data — 渐进式获取扩展数据（自动唤醒休眠 SW，默认轻量索引防刷屏）
+  data: `chrome-extension-cli data — Progressively inspect extension data (auto-wakes idle MV3 Service Workers)
 
-用法:
-  chrome-cli data [选项] [扩展目录]
-  chrome-cli data --db <库名> [--store <表名>] [选项]
+Usage:
+  chrome-extension-cli data [options] [ext-dir]
+  chrome-extension-cli data --db <name> [--store <name>] [options]
 
-选项:
-  --db <数据库名>              钻取指定 IndexedDB 数据库（不传 --store 时列出表与记录数）
-  --store <表名>               分页读取指定 IndexedDB objectStore 记录
-  --key <主键>                 配合 --db 和 --store 精确读取单条记录
-  --limit <条数>               分页读取上限（默认 ${DEFAULT_DATA_LIMIT}）
-  --offset <偏移>              分页偏移量（默认 0）
-  --max-chars <字符数>         钻取时单条记录最大字符数（默认 ${DEFAULT_DATA_MAX_CHARS}，0 表示不截断）
-  --out <文件路径>             将完整 JSON 写入文件而非输出到终端
-  --attach [端口|URL]          指定 Chrome 调试端点（省略时自动发现）
-  --profile <目录>             通过配置目录定位运行中的 Chrome
-  --ext <扩展ID>               显式指定扩展 ID
-  --json                       以 JSON 格式输出`,
+Options:
+  --db <name>                  Drill into an IndexedDB database (lists stores and counts when --store is omitted)
+  --store <name>               Paginate records from an IndexedDB object store
+  --key <key>                  Fetch a single record by primary key (requires --db and --store)
+  --limit <n>                  Page size for IndexedDB cursor reads (default: ${DEFAULT_DATA_LIMIT})
+  --offset <n>                 Pagination offset (default: 0)
+  --max-chars <n>              Max chars per record value during drill-down (default: ${DEFAULT_DATA_MAX_CHARS}; 0 = unlimited)
+  --out <file>                 Write full JSON output to a file instead of stdout
+  --attach [port|url]          Chrome debugging endpoint (auto-discovers active session if omitted)
+  --profile <dir>              Locate running Chrome via its profile directory
+  --ext <id>                   Explicit extension ID
+  --json                       Output JSON`,
 
-  state: `chrome-cli state — 获取页面结构化状态快照（支持 Shadow DOM 穿透与区域聚焦）
+  state: `chrome-extension-cli state — Capture structured page state (Shadow DOM aware)
 
-用法:
-  chrome-cli state [选项] [扩展目录]
+Usage:
+  chrome-extension-cli state [options] [ext-dir]
 
-选项:
-  --target <目标>              页面目标：active（默认）、options、sidepanel、popup、targetId 或 URL 子串
-  --selector <CSS选择器>       聚焦到指定元素子树（自动穿透 open Shadow DOM，支持 >>> 链式语法）
-  --max-text <字符数>          可见文本摘要最大长度（默认 ${DEFAULT_STATE_MAX_TEXT}，0 表示不截断）
-  --max-elements <数量>        交互元素最大返回数（默认 ${DEFAULT_STATE_MAX_ELEMENTS}）
-  --no-shadow                  禁用 Shadow DOM 穿透
-  --out <文件路径>             将完整 JSON 写入文件而非输出到终端
-  --attach [端口|URL]          指定 Chrome 调试端点（省略时自动发现）
-  --profile <目录>             通过配置目录定位运行中的 Chrome
-  --ext <扩展ID>               显式指定扩展 ID
-  --json                       以 JSON 格式输出`,
+Options:
+  --target <target>            Target page: active (default), options, sidepanel, popup, targetId, or URL substring
+  --selector <css>             Scope inspection to a subtree (auto-pierces open Shadow DOM; supports >>> chains)
+  --max-text <n>               Max visible text characters (default: ${DEFAULT_STATE_MAX_TEXT}; 0 = unlimited)
+  --max-elements <n>           Max interactive elements returned (default: ${DEFAULT_STATE_MAX_ELEMENTS})
+  --no-shadow                  Disable Shadow DOM piercing
+  --out <file>                 Write full JSON output to a file instead of stdout
+  --attach [port|url]          Chrome debugging endpoint (auto-discovers active session if omitted)
+  --profile <dir>              Locate running Chrome via its profile directory
+  --ext <id>                   Explicit extension ID
+  --json                       Output JSON`,
 
-  open: `chrome-cli open — 在运行中的 Chrome 打开网页或扩展页面
+  open: `chrome-extension-cli open — Open a web URL or extension page in running Chrome
 
-用法:
-  chrome-cli open [选项] <URL|扩展相对路径>
+Usage:
+  chrome-extension-cli open [options] <url|ext-path>
 
-选项:
-  --attach [端口|URL]          指定 Chrome 调试端点（省略时自动发现）
-  --profile <目录>             通过配置目录定位运行中的 Chrome
-  --dir <扩展目录>             指定扩展目录以匹配会话/扩展
-  --ext <扩展ID>               显式指定扩展 ID
-  --no-wait                    不等待页面加载完成即返回
-  --json                       以 JSON 格式输出`,
+Options:
+  --attach [port|url]          Chrome debugging endpoint (auto-discovers active session if omitted)
+  --profile <dir>              Locate running Chrome via its profile directory
+  --dir <ext-dir>              Extension directory for session/extension matching
+  --ext <id>                   Explicit extension ID
+  --no-wait                    Return immediately without waiting for page load
+  --json                       Output JSON`,
 
-  action: `chrome-cli action — 触发扩展工具栏图标点击（Extensions.triggerAction）
+  action: `chrome-extension-cli action — Trigger the extension toolbar icon (Extensions.triggerAction)
 
-用法:
-  chrome-cli action [选项] [扩展目录]
+Usage:
+  chrome-extension-cli action [options] [ext-dir]
 
-选项:
-  --target <目标>              目标标签页：active（默认）、targetId 或 URL 子串
-  --attach [端口|URL]          指定 Chrome 调试端点（省略时自动发现）
-  --profile <目录>             通过配置目录定位运行中的 Chrome
-  --ext <扩展ID>               显式指定扩展 ID
-  --json                       以 JSON 格式输出`,
+Options:
+  --target <target>            Target tab: active (default), targetId, or URL substring
+  --attach [port|url]          Chrome debugging endpoint (auto-discovers active session if omitted)
+  --profile <dir>              Locate running Chrome via its profile directory
+  --ext <id>                   Explicit extension ID
+  --json                       Output JSON`,
 
-  screenshot: `chrome-cli screenshot — 对扩展页面或网页截图（PNG）
+  screenshot: `chrome-extension-cli screenshot — Capture a PNG screenshot of an extension page or web tab
 
-用法:
-  chrome-cli screenshot [选项] <输出PNG路径>
+Usage:
+  chrome-extension-cli screenshot [options] <output.png>
 
-选项:
-  --target <目标>              截图目标：active（默认）、options、sidepanel、popup、targetId 或 URL 子串
-  --full-page                  截取整页（超出视口部分）
-  --attach [端口|URL]          指定 Chrome 调试端点（省略时自动发现）
-  --profile <目录>             通过配置目录定位运行中的 Chrome
-  --dir <扩展目录>             指定扩展目录以匹配会话/扩展
-  --ext <扩展ID>               显式指定扩展 ID
-  --json                       以 JSON 格式输出`,
+Options:
+  --target <target>            Target page: active (default), options, sidepanel, popup, targetId, or URL substring
+  --full-page                  Capture full page beyond the viewport
+  --attach [port|url]          Chrome debugging endpoint (auto-discovers active session if omitted)
+  --profile <dir>              Locate running Chrome via its profile directory
+  --dir <ext-dir>              Extension directory for session/extension matching
+  --ext <id>                   Explicit extension ID
+  --json                       Output JSON`,
 };

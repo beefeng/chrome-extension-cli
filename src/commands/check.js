@@ -49,7 +49,7 @@ export async function runCheckCommand(options) {
         extensionDir: realExtensionDir,
         profileDir: profile.dir,
         headless: options.headless,
-        debug: process.env.CHROME_CLI_DEBUG === '1',
+        debug: process.env.CHROME_EXTENSION_CLI_DEBUG === '1',
       });
       client = new CdpClient(launched.wsUrl);
       await client.connect();
@@ -146,24 +146,24 @@ export async function runCheckCommand(options) {
 
     const reasons = [];
     if (!details.enabled) {
-      reasons.push(`扩展未启用（state=${details.state}）`);
+      reasons.push(`Extension is not enabled (state=${details.state})`);
     }
     if (details.manifestErrors.length > 0) {
-      reasons.push(`存在 ${details.manifestErrors.length} 条 manifest 错误`);
+      reasons.push(`Found ${details.manifestErrors.length} manifest error(s)`);
     }
     if (details.runtimeErrors.length > 0) {
-      reasons.push(`存在 ${details.runtimeErrors.length} 条 runtime 错误`);
+      reasons.push(`Found ${details.runtimeErrors.length} runtime error(s)`);
     }
     if (exceptions.length > 0) {
-      reasons.push(`捕获到 ${exceptions.length} 条未捕获异常`);
+      reasons.push(`Captured ${exceptions.length} uncaught exception(s)`);
     }
     if (options.failOnConsoleError && consoleErrors.length > 0) {
-      reasons.push(`捕获到 ${consoleErrors.length} 条 console.error`);
+      reasons.push(`Captured ${consoleErrors.length} console.error log(s)`);
     }
     if (evalResult && !evalResult.ok) {
-      reasons.push(`--eval 执行异常：${evalResult.description}`);
+      reasons.push(`--eval threw an exception: ${evalResult.description}`);
     } else if (evalResult && evalResult.value === false) {
-      reasons.push('--eval 断言返回 false');
+      reasons.push('--eval assertion returned false');
     }
 
     const passed = reasons.length === 0;
@@ -195,23 +195,23 @@ export async function runCheckCommand(options) {
       writeJson(report);
     } else {
       console.log(`${passed ? 'PASS' : 'FAIL'} — ${details.name}${details.version ? ` v${details.version}` : ''} (${details.id})`);
-      console.log(`状态：${details.state} | Service Worker：${targets.serviceWorkers.length} | 扩展页：${targets.extensionPages.length}`);
+      console.log(`State: ${details.state} | Service Workers: ${targets.serviceWorkers.length} | Extension pages: ${targets.extensionPages.length}`);
       const errorLines = formatExtensionErrors(details);
       if (errorLines.length > 0) {
-        console.log('扩展错误/警告：');
+        console.log('Extension errors/warnings:');
         console.log(errorLines.join('\n'));
       }
       if (logs.length > 0) {
-        console.log(`采集日志（${logs.length} 条）：`);
+        console.log(`Captured logs (${logs.length}):`);
         for (const entry of logs) {
           console.log(`  ${formatLogLine(entry)}`);
         }
       }
       if (evalResult) {
-        console.log(`--eval 结果（${evalResult.ok ? 'ok' : 'error'}）：${evalResult.description}`);
+        console.log(`--eval (${evalResult.ok ? 'ok' : 'error'}): ${evalResult.description}`);
       }
       if (!passed) {
-        console.error(`失败原因：${reasons.join('；')}`);
+        console.error(`Failure reasons: ${reasons.join('; ')}`);
       }
     }
 

@@ -99,7 +99,7 @@ test('check command passes on healthy extension with url, open page, action, and
     return;
   }
 
-  const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'chrome-cli-e2e-check-'));
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'chrome-extension-cli-e2e-check-'));
   const extensionDir = path.join(root, 'ext');
   const server = await startTestWebServer();
 
@@ -120,7 +120,7 @@ test('check command passes on healthy extension with url, open page, action, and
     '--eval', 'await chrome.storage.local.get("actionClicks")',
     '--target', 'sw',
     '--json',
-  ], { env: { CHROME_CLI_HOME: path.join(root, 'home') } });
+  ], { env: { CHROME_EXTENSION_CLI_HOME: path.join(root, 'home') } });
 
   assert.equal(passRes.code, 0, `expected exit 0, got ${passRes.code}\nstdout:\n${passRes.stdout}\nstderr:\n${passRes.stderr}`);
   const report = JSON.parse(passRes.stdout);
@@ -141,7 +141,7 @@ test('check command passes on healthy extension with url, open page, action, and
     extensionDir,
     '--wait', '600',
     '--json',
-  ], { env: { CHROME_CLI_HOME: path.join(root, 'home') } });
+  ], { env: { CHROME_EXTENSION_CLI_HOME: path.join(root, 'home') } });
 
   assert.equal(failRes.code, 1, `expected exit 1 on SW exception\nstdout:\n${failRes.stdout}`);
   const failReport = JSON.parse(failRes.stdout);
@@ -157,12 +157,12 @@ test('full AI agent closed loop: watch --json/--logs/--reload-tabs + auto-discov
     return;
   }
 
-  const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'chrome-cli-e2e-loop-'));
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'chrome-extension-cli-e2e-loop-'));
   const homeDir = path.join(root, 'home');
   const extensionDir = path.join(root, 'ext');
   const screenshotPath = path.join(root, 'options.png');
   const server = await startTestWebServer();
-  const env = { CHROME_CLI_HOME: homeDir };
+  const env = { CHROME_EXTENSION_CLI_HOME: homeDir };
   let watchCli = null;
 
   t.after(async () => {

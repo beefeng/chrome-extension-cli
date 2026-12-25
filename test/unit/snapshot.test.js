@@ -11,7 +11,7 @@ import {
 } from '../../src/watch/snapshot.js';
 
 async function createFixture() {
-  const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'chrome-cli-snapshot-'));
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'chrome-extension-cli-snapshot-'));
   await fsp.mkdir(path.join(root, 'assets'), { recursive: true });
   await fsp.mkdir(path.join(root, 'node_modules', 'pkg'), { recursive: true });
   await fsp.writeFile(path.join(root, 'manifest.json'), '{"manifest_version":3,"name":"Snap"}\n');
@@ -119,6 +119,6 @@ test('describeChanges summarizes large change sets', () => {
   );
   assert.equal(
     describeChanges({ modified: ['a.js', 'b.js'], added: ['c.js'], removed: ['d.js'] }),
-    'a.js、b.js、c.js 等 4 个文件',
+    'a.js, b.js, c.js and 1 more (4 files)',
   );
 });

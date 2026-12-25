@@ -30,10 +30,10 @@ export async function runStatusCommand(options) {
     if (options.json) {
       writeJson(payload);
     } else {
-      console.log(`扩展：${details.name}${details.version ? ` v${details.version}` : ''} (${details.id})`);
-      console.log(`状态：${details.state} | 目录：${details.path}`);
-      console.log(`Chrome 调试端点：${browser.label}`);
-      console.log(`活跃目标：SW=${targets.serviceWorkers.length}, 扩展页=${targets.extensionPages.length}, 网页=${targets.webPages.length}`);
+      console.log(`Extension: ${details.name}${details.version ? ` v${details.version}` : ''} (${details.id})`);
+      console.log(`State:     ${details.state} | Dir: ${details.path}`);
+      console.log(`Endpoint:  ${browser.label}`);
+      console.log(`Targets:   SW=${targets.serviceWorkers.length}, ext-pages=${targets.extensionPages.length}, web-pages=${targets.webPages.length}`);
       for (const sw of targets.serviceWorkers) {
         console.log(`  [sw] ${sw.url} (${sw.targetId})`);
       }
@@ -45,13 +45,13 @@ export async function runStatusCommand(options) {
       }
       const errLines = formatExtensionErrors(details);
       if (errLines.length > 0) {
-        console.log('扩展错误/警告：');
+        console.log('Extension errors/warnings:');
         console.log(errLines.join('\n'));
       } else {
-        console.log('扩展错误/警告：无');
+        console.log('Extension errors/warnings: none');
       }
       if (options.clearErrors) {
-        console.log('已清空扩展错误记录。');
+        console.log('Cleared recorded extension errors.');
       }
     }
     return EXIT_CODES.OK;
@@ -97,13 +97,13 @@ export async function runReloadCommand(options) {
     if (options.json) {
       writeJson(payload);
     } else {
-      console.log(`已重载：${details.name} (${details.id})，耗时 ${durationMs}ms`);
+      console.log(`Reloaded: ${details.name} (${details.id}) in ${durationMs}ms`);
       if (reloadedTabs.length > 0) {
-        console.log(`已刷新 ${reloadedTabs.length} 个匹配标签页：${reloadedTabs.map((t) => t.url).join(', ')}`);
+        console.log(`Reloaded ${reloadedTabs.length} matching tab(s): ${reloadedTabs.map((t) => t.url).join(', ')}`);
       }
       const errLines = formatExtensionErrors(details);
       if (errLines.length > 0) {
-        console.log('重载后检测到错误/警告：');
+        console.log('Errors/warnings detected after reload:');
         console.log(errLines.join('\n'));
       }
     }
@@ -119,10 +119,10 @@ export async function runLogsCommand(options) {
       if (!options.json) {
         const errLines = formatExtensionErrors(detailsBefore);
         if (errLines.length > 0) {
-          console.log('当前扩展错误/警告：');
+          console.log('Current extension errors/warnings:');
           console.log(errLines.join('\n'));
         }
-        console.log(`正在跟踪日志：${extension.name} (${extension.id})（Ctrl+C 退出）`);
+        console.log(`Following logs for ${extension.name} (${extension.id}) (Ctrl+C to stop)`);
       } else {
         writeNdjson({
           event: 'start',
@@ -192,16 +192,16 @@ export async function runLogsCommand(options) {
     } else {
       const errLines = formatExtensionErrors(details);
       if (errLines.length > 0) {
-        console.log('扩展错误/警告：');
+        console.log('Extension errors/warnings:');
         console.log(errLines.join('\n'));
       }
       if (collector.entries.length > 0) {
-        console.log(`采集日志（${collector.entries.length} 条）：`);
+        console.log(`Captured logs (${collector.entries.length}):`);
         for (const entry of collector.entries) {
           console.log(`  ${formatLogLine(entry)}`);
         }
       } else if (errLines.length === 0) {
-        console.log('未采集到日志或扩展错误。');
+        console.log('No logs or extension errors captured.');
       }
     }
     return EXIT_CODES.OK;

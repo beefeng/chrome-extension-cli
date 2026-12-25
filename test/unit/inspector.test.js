@@ -67,5 +67,5 @@ test('resolveOpenUrl expands relative extension paths and preserves full URLs', 
   assert.equal(resolveOpenUrl('https://example.com', 'abc'), 'https://example.com');
   assert.equal(resolveOpenUrl('sidepanel.html', 'abc'), 'chrome-extension://abc/sidepanel.html');
   assert.equal(resolveOpenUrl('/options.html?x=1', 'abc'), 'chrome-extension://abc/options.html?x=1');
-  assert.throws(() => resolveOpenUrl('options.html', null), /未识别到扩展 ID/);
+  assert.throws(() => resolveOpenUrl('options.html', null), /without an extension ID/);
 });

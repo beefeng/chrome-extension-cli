@@ -145,11 +145,11 @@ async function resolveFromProfileDir(profileDir) {
   const resolved = canonicalPath(profileDir);
   const portInfo = await readDevToolsActivePort(path.join(resolved, 'DevToolsActivePort'));
   if (!portInfo) {
-    throw new CliError(`配置目录中未找到运行中的 Chrome 调试端口：${resolved}`);
+    throw new CliError(`No running Chrome debug port found in profile directory: ${resolved}`);
   }
   const probed = await probeDebugEndpoint(portInfo.port);
   if (!probed) {
-    throw new CliError(`配置目录对应的 Chrome 调试端口已失效（${portInfo.port}）：${resolved}`);
+    throw new CliError(`Chrome debug port (${portInfo.port}) in profile directory is no longer active: ${resolved}`);
   }
   return {
     wsUrl: probed.wsUrl,
@@ -238,10 +238,10 @@ export async function resolveRunningBrowser({ attach = null, profile = null, dir
     const lines = activeSessions.map((session) => {
       const name = session.extensionName ? ` ${session.extensionName}` : '';
       const extDir = session.extensionDir ? ` (${session.extensionDir})` : '';
-      return `  - 端口 ${session.port}${name}${extDir}`;
+      return `  - port ${session.port}${name}${extDir}`;
     });
     throw new CliError(
-      `检测到多个运行中的 Chrome 实例，请使用 --attach <端口> 或指定扩展目录：\n${lines.join('\n')}`,
+      `Multiple running Chrome instances detected. Specify --attach <port> or an extension directory:\n${lines.join('\n')}`,
     );
   }
 
@@ -259,6 +259,6 @@ export async function resolveRunningBrowser({ attach = null, profile = null, dir
   }
 
   throw new CliError(
-    '未找到运行中的 Chrome 调试实例。\n请先运行 `chrome-cli <扩展目录>` 启动会话，或使用 `--attach <端口>` 连接已开启远程调试端口的 Chrome。',
+    'No running Chrome debug instance found.\nStart one with `chrome-extension-cli <ext-dir>` or pass `--attach <port>` to connect to an existing Chrome.',
   );
 }

@@ -59,25 +59,25 @@ test('parseArgs supports help, version, fresh, and positional terminator', () =>
 });
 
 test('parseArgs rejects missing or invalid arguments', () => {
-  assert.throws(() => parseArgs([]), /缺少扩展目录/);
-  assert.throws(() => parseArgs(['a', 'b']), /只能指定一个扩展目录/);
-  assert.throws(() => parseArgs(['--unknown', 'a']), /未知参数/);
-  assert.throws(() => parseArgs(['--chrome']), /需要一个值/);
-  assert.throws(() => parseArgs(['--chrome=', 'a']), /需要一个值/);
-  assert.throws(() => parseArgs(['--debounce', 'abc', 'a']), /非负整数/);
-  assert.throws(() => parseArgs(['--debounce=-1', 'a']), /非负整数/);
-  assert.throws(() => parseArgs(['--fresh', '--profile', '/tmp/p', 'a']), /不能同时使用/);
+  assert.throws(() => parseArgs([]), /Missing extension directory/);
+  assert.throws(() => parseArgs(['a', 'b']), /Only one extension directory/);
+  assert.throws(() => parseArgs(['--unknown', 'a']), /Unknown option/);
+  assert.throws(() => parseArgs(['--chrome']), /requires a value/);
+  assert.throws(() => parseArgs(['--chrome=', 'a']), /requires a value/);
+  assert.throws(() => parseArgs(['--debounce', 'abc', 'a']), /non-negative integer/);
+  assert.throws(() => parseArgs(['--debounce=-1', 'a']), /non-negative integer/);
+  assert.throws(() => parseArgs(['--fresh', '--profile', '/tmp/p', 'a']), /cannot be used together/);
   assert.throws(
     () => parseArgs(['--attach', 'a', '--fresh']),
-    /--attach 不能与 --fresh 同时使用/,
+    /--attach cannot be used with --fresh/,
   );
   assert.throws(
     () => parseArgs(['--attach', 'a', '--chrome', '/tmp/chrome', '--headless']),
-    /--attach 不能与 --chrome、--headless 同时使用/,
+    /--attach cannot be used with --chrome, --headless/,
   );
   assert.throws(
     () => parseArgs(['--attach', '9222', '--port', '9333', 'a']),
-    /--attach 不能与 --port 同时使用/,
+    /--attach cannot be used with --port/,
   );
 });
 
@@ -132,7 +132,7 @@ test('parseArgs parses check subcommand options', () => {
   assert.equal(options.json, true);
 
   assert.equal(parseArgs(['check', '--headed', './dist']).headless, false);
-  assert.throws(() => parseArgs(['check']), /check 命令缺少扩展目录/);
+  assert.throws(() => parseArgs(['check']), /check command requires an extension directory/);
 });
 
 test('parseArgs parses imperative agent subcommands', () => {
@@ -180,10 +180,10 @@ test('parseArgs parses imperative agent subcommands', () => {
   assert.equal(shotCmd.fullPage, true);
   assert.equal(shotCmd.outputPath, './out.png');
 
-  assert.throws(() => parseArgs(['eval']), /缺少要执行的 JS 表达式/);
-  assert.throws(() => parseArgs(['storage', 'invalid']), /必须是 get、set、remove 或 clear/);
-  assert.throws(() => parseArgs(['open']), /open 命令需要/);
-  assert.throws(() => parseArgs(['screenshot']), /screenshot 命令需要/);
+  assert.throws(() => parseArgs(['eval']), /requires a JavaScript expression/);
+  assert.throws(() => parseArgs(['storage', 'invalid']), /storage action must be one of/);
+  assert.throws(() => parseArgs(['open']), /open command requires/);
+  assert.throws(() => parseArgs(['screenshot']), /screenshot command requires/);
 });
 
 test('parseArgs parses data, state, and enhanced storage get options', () => {
@@ -210,8 +210,8 @@ test('parseArgs parses data, state, and enhanced storage get options', () => {
   assert.equal(dataDrill.maxChars, 500);
   assert.equal(dataDrill.out, '/tmp/dump.json');
 
-  assert.throws(() => parseArgs(['data', '--store', 'only-store']), /必须同时指定 --db/);
-  assert.throws(() => parseArgs(['data', '--db', 'd', '--key', '1']), /必须同时指定 --db 与 --store/);
+  assert.throws(() => parseArgs(['data', '--store', 'only-store']), /--store requires --db/);
+  assert.throws(() => parseArgs(['data', '--db', 'd', '--key', '1']), /--key requires both --db and --store/);
 
   const stateCmd = parseArgs([
     'state',

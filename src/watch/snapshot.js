@@ -168,7 +168,7 @@ export function diffSnapshots(previous, next) {
 export function describeChanges(diff) {
   const names = [...diff.modified, ...diff.added, ...diff.removed];
   if (names.length <= 3) {
-    return names.join('、');
+    return names.join(', ');
   }
-  return `${names.slice(0, 3).join('、')} 等 ${names.length} 个文件`;
+  return `${names.slice(0, 3).join(', ')} and ${names.length - 3} more (${names.length} files)`;
 }

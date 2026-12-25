@@ -44,7 +44,7 @@ export async function main(argv = process.argv.slice(2)) {
     if (wantsJson) {
       writeJson({ ok: false, code: error?.code || 'USAGE_ERROR', error: message });
     } else {
-      console.error(`错误：${message}\n提示：运行 chrome-cli --help 查看用法。`);
+      console.error(`Error: ${message}\nRun \`chrome-extension-cli --help\` for usage.`);
     }
     return error?.exitCode ?? EXIT_CODES.USAGE;
   }
@@ -55,17 +55,17 @@ export async function main(argv = process.argv.slice(2)) {
     return EXIT_CODES.OK;
   }
   if (options.version) {
-    process.stdout.write(`chrome-cli ${await readVersion()}\n`);
+    process.stdout.write(`chrome-extension-cli ${await readVersion()}\n`);
     return EXIT_CODES.OK;
   }
 
   const handler = COMMAND_HANDLERS[options.command];
   if (!handler) {
-    const message = `未知子命令：${options.command}`;
+    const message = `Unknown subcommand: ${options.command}`;
     if (options.json) {
       writeJson({ ok: false, code: 'USAGE_ERROR', error: message });
     } else {
-      console.error(`错误：${message}`);
+      console.error(`Error: ${message}`);
     }
     return EXIT_CODES.USAGE;
   }
@@ -85,7 +85,7 @@ export async function main(argv = process.argv.slice(2)) {
         error: message,
       });
     } else {
-      console.error(`错误：${message}`);
+      console.error(`Error: ${message}`);
     }
     return error instanceof CliError ? error.exitCode : EXIT_CODES.ERROR;
   }

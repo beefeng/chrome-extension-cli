@@ -44,7 +44,7 @@ export function findChrome(explicitPath) {
   if (configured) {
     const resolved = path.resolve(expandHome(configured));
     if (!isExecutable(resolved)) {
-      throw new CliError(`Chrome 可执行文件不存在或不可执行：${resolved}\n请检查 --chrome 或环境变量 CHROME_PATH。`);
+      throw new CliError(`Chrome executable does not exist or is not executable: ${resolved}\nCheck --chrome or the CHROME_PATH environment variable.`);
     }
     return resolved;
   }
@@ -84,7 +84,7 @@ export function findChrome(explicitPath) {
     }
   }
 
-  throw new CliError('未找到 Chrome/Chromium。请使用 --chrome <路径> 或设置环境变量 CHROME_PATH。');
+  throw new CliError('Chrome/Chromium not found. Pass --chrome <path> or set the CHROME_PATH environment variable.');
 }
 
 function defaultChromeProfileDirs() {
@@ -149,10 +149,10 @@ export async function readDevToolsActivePort(portFile) {
 }
 
 export function getStateHomeDir() {
-  if (process.env.CHROME_CLI_HOME) {
-    return path.resolve(expandHome(process.env.CHROME_CLI_HOME));
+  if (process.env.CHROME_EXTENSION_CLI_HOME) {
+    return path.resolve(expandHome(process.env.CHROME_EXTENSION_CLI_HOME));
   }
-  return path.join(os.homedir(), '.chrome-cli');
+  return path.join(os.homedir(), '.chrome-extension-cli');
 }
 
 export function getProfilesBaseDir() {
@@ -272,13 +272,13 @@ export function matchChromeUrlPattern(pattern, targetUrl) {
 export function parseAttachEndpoint(raw = '9222') {
   const value = String(raw).trim();
   if (!value) {
-    throw new CliError('--attach 需要一个端口或 URL');
+    throw new CliError('--attach requires a port or URL');
   }
 
   if (/^\d+$/.test(value)) {
     const port = Number(value);
     if (port < 1 || port > 65535) {
-      throw new CliError(`--attach 端口超出范围：${value}`);
+      throw new CliError(`--attach port out of range: ${value}`);
     }
     return { baseUrl: `http://127.0.0.1:${port}`, wsUrl: null, label: `127.0.0.1:${port}` };
   }
@@ -288,7 +288,7 @@ export function parseAttachEndpoint(raw = '9222') {
     try {
       url = new URL(value);
     } catch {
-      throw new CliError(`无效的 --attach 地址：${value}`);
+      throw new CliError(`Invalid --attach URL: ${value}`);
     }
     return { baseUrl: null, wsUrl: url.toString(), label: url.host };
   }
@@ -296,7 +296,7 @@ export function parseAttachEndpoint(raw = '9222') {
   let normalized = value;
   if (!/^https?:\/\//i.test(normalized)) {
     if (!/^[^\s/:]+:\d+$/.test(normalized)) {
-      throw new CliError(`无效的 --attach 地址：${value}\n请使用端口（如 9222）、host:port 或 http(s)://host:port。`);
+      throw new CliError(`Invalid --attach address: ${value}\nUse a port (e.g. 9222), host:port, or http(s)://host:port.`);
     }
     normalized = `http://${normalized}`;
   }
@@ -305,10 +305,10 @@ export function parseAttachEndpoint(raw = '9222') {
   try {
     url = new URL(normalized);
   } catch {
-    throw new CliError(`无效的 --attach 地址：${value}`);
+    throw new CliError(`Invalid --attach address: ${value}`);
   }
   if (url.pathname !== '/' && url.pathname !== '') {
-    throw new CliError(`--attach HTTP 地址不能包含路径：${value}`);
+    throw new CliError(`--attach HTTP address must not contain a path: ${value}`);
   }
   if (!url.port && url.protocol === 'http:') {
     url.port = '9222';
@@ -330,33 +330,33 @@ export async function resolveAttachBrowser(raw) {
   } catch (error) {
     const cause = error?.cause;
     const detail = cause?.code || cause?.message;
-    const reason = detail ? `${errorMessage(error)}（${detail}）` : errorMessage(error);
+    const reason = detail ? `${errorMessage(error)} (${detail})` : errorMessage(error);
     throw new CliError(
-      `无法连接现有 Chrome（${endpoint.label}）：${reason}\n请确认 Chrome 已使用 --remote-debugging-port 启动，并保持运行。`,
+      `Failed to connect to existing Chrome (${endpoint.label}): ${reason}\nEnsure Chrome is running with --remote-debugging-port enabled.`,
       { cause: error },
     );
   }
 
   if (!response.ok) {
-    throw new CliError(`无法连接现有 Chrome（${endpoint.label}）：/json/version 返回 HTTP ${response.status}`);
+    throw new CliError(`Failed to connect to existing Chrome (${endpoint.label}): /json/version returned HTTP ${response.status}`);
   }
 
   let info;
   try {
     info = await response.json();
   } catch {
-    throw new CliError(`现有 Chrome（${endpoint.label}）返回了无效的 /json/version 响应`);
+    throw new CliError(`Existing Chrome (${endpoint.label}) returned an invalid /json/version response`);
   }
 
   if (!info.webSocketDebuggerUrl) {
-    throw new CliError(`现有 Chrome（${endpoint.label}）未返回 webSocketDebuggerUrl`);
+    throw new CliError(`Existing Chrome (${endpoint.label}) did not return webSocketDebuggerUrl`);
   }
   return { wsUrl: info.webSocketDebuggerUrl, label: endpoint.label };
 }
 
 export async function prepareProfile({ profileOption, fresh = false, extensionDir, realExtensionDir }) {
   if (fresh) {
-    const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'chrome-cli-'));
+    const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'chrome-extension-cli-'));
     return { dir, ephemeral: true };
   }
 
@@ -367,27 +367,27 @@ export async function prepareProfile({ profileOption, fresh = false, extensionDi
   const canonicalCandidate = await canonicalizeCandidate(candidate);
   if (defaultChromeProfileDirs().some((dir) => isInsideOrEqualCanonical(canonicalCandidate, dir))) {
     throw new CliError(
-      `不能把 Chrome 默认用户配置目录用作 --profile：${candidate}\nChrome 不允许对默认用户目录开启远程调试，请使用单独目录（例如 --profile ~/.chrome-cli/attach-profile）或 --fresh。`,
+      `Cannot use Chrome's default user data directory as --profile: ${candidate}\nChrome 136+ forbids remote debugging on the default profile. Use a separate directory (e.g. --profile ~/.chrome-extension-cli/attach-profile) or --fresh.`,
     );
   }
 
   const canonicalExtensionDir = await canonicalizeCandidate(extensionDir);
   if (isPathInside(canonicalCandidate, canonicalExtensionDir)) {
     throw new CliError(
-      `配置目录不能位于扩展目录内部：${candidate}\n否则 Chrome 会向扩展目录写入文件并触发无限重载。`,
+      `Profile directory cannot be inside the extension directory: ${candidate}\nChrome writes runtime files into the profile directory, which would trigger infinite reloads.`,
     );
   }
 
   try {
     await fsp.mkdir(candidate, { recursive: true });
   } catch (error) {
-    throw new CliError(`无法创建配置目录（${candidate}）：${errorMessage(error)}`, { cause: error });
+    throw new CliError(`Failed to create profile directory (${candidate}): ${errorMessage(error)}`, { cause: error });
   }
 
   const activePort = await readDevToolsActivePort(path.join(candidate, 'DevToolsActivePort'));
   if (activePort && await isDebugEndpointAlive(activePort.port)) {
     throw new CliError(
-      `配置目录正在被另一个 Chrome 实例使用（DevTools 端口 ${activePort.port}）。\n可以改用 --attach ${activePort.port} 继续使用该实例，或使用 --fresh / --profile 另开实例。\n配置目录：${candidate}`,
+      `Profile directory is already in use by another Chrome instance (DevTools port ${activePort.port}).\nUse --attach ${activePort.port} to reuse it, or use --fresh / --profile to start a separate instance.\nProfile directory: ${candidate}`,
     );
   }
 
@@ -396,9 +396,9 @@ export async function prepareProfile({ profileOption, fresh = false, extensionDi
 
 function formatExit(exitResult) {
   if (exitResult.signal) {
-    return `信号 ${exitResult.signal}`;
+    return `signal ${exitResult.signal}`;
   }
-  return `退出码 ${exitResult.code}`;
+  return `exit code ${exitResult.code}`;
 }
 
 function summarizeStderr(buffer) {
@@ -454,7 +454,7 @@ export async function launchChrome({
   const activePort = await readDevToolsActivePort(portFile);
   if (activePort && await isDebugEndpointAlive(activePort.port)) {
     throw new CliError(
-      `配置目录正在被另一个 Chrome 实例使用（DevTools 端口 ${activePort.port}）。\n可以改用 --attach ${activePort.port} 继续使用该实例，或使用 --fresh / --profile 另开实例。\n配置目录：${profileDir}`,
+      `Profile directory is already in use by another Chrome instance (DevTools port ${activePort.port}).\nUse --attach ${activePort.port} to reuse it, or use --fresh / --profile to start a separate instance.\nProfile directory: ${profileDir}`,
     );
   }
 
@@ -476,7 +476,7 @@ export async function launchChrome({
   try {
     child = spawn(chromePath, args, { stdio: ['ignore', 'ignore', 'pipe'] });
   } catch (error) {
-    throw new CliError(`无法启动 Chrome：${errorMessage(error)}`, { cause: error });
+    throw new CliError(`Failed to launch Chrome: ${errorMessage(error)}`, { cause: error });
   }
 
   let spawnError = null;
@@ -513,12 +513,12 @@ export async function launchChrome({
 
   while (Date.now() < deadline) {
     if (spawnError) {
-      throw new CliError(`无法启动 Chrome（${chromePath}）：${spawnError.message}`, { cause: spawnError });
+      throw new CliError(`Failed to launch Chrome (${chromePath}): ${spawnError.message}`, { cause: spawnError });
     }
     if (exited) {
       const details = summarizeStderr(stderrTail);
       throw new CliError(
-        `Chrome 启动后立即退出（${formatExit(exitResult)}）。\n配置目录可能正被另一个 Chrome 进程占用，或当前环境无法启动 Chrome。\n配置目录：${profileDir}${details ? `\nChrome 输出：\n${details}` : ''}`,
+        `Chrome exited immediately after launch (${formatExit(exitResult)}).\nThe profile directory may be locked by another Chrome process, or Chrome failed to start in this environment.\nProfile directory: ${profileDir}${details ? `\nChrome output:\n${details}` : ''}`,
       );
     }
 
@@ -543,7 +543,7 @@ export async function launchChrome({
     }
     const details = summarizeStderr(stderrTail);
     throw new CliError(
-      `等待 Chrome 调试端口超时（15 秒）。\n配置目录：${profileDir}${details ? `\nChrome 输出：\n${details}` : ''}`,
+      `Timed out waiting for Chrome debug port (15s).\nProfile directory: ${profileDir}${details ? `\nChrome output:\n${details}` : ''}`,
     );
   }
 

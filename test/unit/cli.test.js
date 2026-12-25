@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const binPath = fileURLToPath(new URL('../../bin/chrome-cli.js', import.meta.url));
+const binPath = fileURLToPath(new URL('../../bin/chrome-extension-cli.js', import.meta.url));
 
 test('CLI bin outputs version, subcommand help, and structured JSON usage errors', () => {
   const version = execFileSync(process.execPath, [binPath, '--version'], { encoding: 'utf8' }).trim();
-  assert.match(version, /^chrome-cli \d+\.\d+\.\d+$/);
+  assert.match(version, /^chrome-extension-cli \d+\.\d+\.\d+$/);
 
   const dataHelp = execFileSync(process.execPath, [binPath, 'help', 'data'], { encoding: 'utf8' });
-  assert.match(dataHelp, /chrome-cli data/);
+  assert.match(dataHelp, /chrome-extension-cli data/);
 
   let failed = null;
   try {
@@ -23,5 +23,5 @@ test('CLI bin outputs version, subcommand help, and structured JSON usage errors
   const parsed = JSON.parse(failed.stdout);
   assert.equal(parsed.ok, false);
   assert.equal(parsed.code, 'USAGE_ERROR');
-  assert.match(parsed.error, /必须同时指定 --db/);
+  assert.match(parsed.error, /--store requires --db/);
 });

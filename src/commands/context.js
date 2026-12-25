@@ -18,17 +18,17 @@ export async function validateExtensionDir(rawDir) {
   try {
     stats = await fsp.stat(extensionDir);
   } catch {
-    throw new CliError(`扩展目录不存在：${extensionDir}`);
+    throw new CliError(`Extension directory does not exist: ${extensionDir}`);
   }
   if (!stats.isDirectory()) {
-    throw new CliError(`扩展路径不是目录：${extensionDir}`);
+    throw new CliError(`Extension path is not a directory: ${extensionDir}`);
   }
 
   let realExtensionDir;
   try {
     realExtensionDir = await fsp.realpath(extensionDir);
   } catch (error) {
-    throw new CliError(`无法解析扩展目录：${errorMessage(error)}`);
+    throw new CliError(`Failed to resolve extension directory: ${errorMessage(error)}`);
   }
 
   const manifestPath = path.join(realExtensionDir, 'manifest.json');
@@ -36,13 +36,13 @@ export async function validateExtensionDir(rawDir) {
   try {
     manifestSource = await fsp.readFile(manifestPath, 'utf8');
   } catch {
-    throw new CliError(`扩展目录缺少 manifest.json：${extensionDir}`);
+    throw new CliError(`Extension directory is missing manifest.json: ${extensionDir}`);
   }
 
   try {
     JSON.parse(manifestSource.replace(/^\uFEFF/, ''));
   } catch (error) {
-    throw new CliError(`manifest.json 不是有效的 JSON：${error.message}`);
+    throw new CliError(`manifest.json is not valid JSON: ${error.message}`);
   }
 
   return { extensionDir, realExtensionDir };

@@ -29,7 +29,7 @@ export async function runStorageCommand(options) {
         if (options.json) {
           writeJson({ ok: true, extensionId: extension.id, area, ...saved, keyCount: Object.keys(data).length });
         } else {
-          console.log(`已将 ${area} storage（${Object.keys(data).length} 个键，${saved.bytes} bytes）写入：${saved.outputPath}`);
+          console.log(`Wrote ${area} storage (${Object.keys(data).length} keys, ${saved.bytes} bytes) to: ${saved.outputPath}`);
         }
         return EXIT_CODES.OK;
       }
@@ -39,7 +39,7 @@ export async function runStorageCommand(options) {
         if (options.json) {
           writeJson({ extensionId: extension.id, area, ...summary });
         } else {
-          console.log(`${area} storage 概览：${summary.keyCount} 个键，共 ${summary.totalBytes} bytes`);
+          console.log(`${area} storage summary: ${summary.keyCount} keys, ${summary.totalBytes} bytes`);
           for (const item of summary.keys) {
             console.log(`  - ${item.key} (${item.type}, ${item.bytes}B): ${item.preview}`);
           }
@@ -69,7 +69,7 @@ export async function runStorageCommand(options) {
       } else {
         console.log(JSON.stringify(outputData, null, 2));
         if (truncatedKeys.length > 0) {
-          console.log(`提示：已截断 ${truncatedKeys.length} 个大字段（可用 --out <文件> 导出完整数据）。`);
+          console.log(`Note: truncated ${truncatedKeys.length} large value(s); pass --out <file> to export full data.`);
         }
       }
       return EXIT_CODES.OK;
@@ -81,7 +81,7 @@ export async function runStorageCommand(options) {
         try {
           values = JSON.parse(options.storageArgs[0]);
         } catch (error) {
-          throw new CliError(`storage set 参数不是有效的 JSON 对象：${error.message}`);
+          throw new CliError(`storage set argument is not valid JSON: ${error.message}`);
         }
       } else {
         const [key, rawValue] = options.storageArgs;
@@ -91,7 +91,7 @@ export async function runStorageCommand(options) {
       if (options.json) {
         writeJson({ ok: true, extensionId: extension.id, area, values });
       } else {
-        console.log(`已写入 ${area} storage：${Object.keys(values).join(', ')}`);
+        console.log(`Updated ${area} storage keys: ${Object.keys(values).join(', ')}`);
       }
       return EXIT_CODES.OK;
     }
@@ -101,7 +101,7 @@ export async function runStorageCommand(options) {
       if (options.json) {
         writeJson({ ok: true, extensionId: extension.id, area, removed: options.storageArgs });
       } else {
-        console.log(`已从 ${area} storage 删除：${options.storageArgs.join(', ')}`);
+        console.log(`Removed from ${area} storage: ${options.storageArgs.join(', ')}`);
       }
       return EXIT_CODES.OK;
     }
@@ -111,11 +111,11 @@ export async function runStorageCommand(options) {
       if (options.json) {
         writeJson({ ok: true, extensionId: extension.id, area, cleared: true });
       } else {
-        console.log(`已清空 ${area} storage。`);
+        console.log(`Cleared ${area} storage.`);
       }
       return EXIT_CODES.OK;
     }
 
-    throw new CliError(`不支持的 storage 动作：${options.storageAction}`);
+    throw new CliError(`Unsupported storage action: ${options.storageAction}`);
   });
 }

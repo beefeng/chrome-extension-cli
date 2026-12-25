@@ -132,12 +132,12 @@ test('progressive data inspection, SW auto-wake, storage budget/--out, and Shado
     return;
   }
 
-  const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'chrome-cli-e2e-data-state-'));
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'chrome-extension-cli-e2e-data-state-'));
   const homeDir = path.join(root, 'home');
   const extensionDir = path.join(root, 'ext');
   const dumpFile = path.join(root, 'storage-dump.json');
   const server = await startShadowTestServer();
-  const env = { CHROME_CLI_HOME: homeDir };
+  const env = { CHROME_EXTENSION_CLI_HOME: homeDir };
   let watchCli = null;
 
   t.after(async () => {
@@ -204,7 +204,7 @@ test('progressive data inspection, SW auto-wake, storage budget/--out, and Shado
     client.close();
   }
 
-  // 1. Run `chrome-cli data --json` while SW is stopped -> auto-wakes SW & returns lightweight summary!
+  // 1. Run `chrome-extension-cli data --json` while SW is stopped -> auto-wakes SW & returns lightweight summary!
   const dataSummaryRes = await runCli(['data', '--json'], { env });
   assert.equal(dataSummaryRes.code, 0, `data failed:\n${dataSummaryRes.stdout}\n${dataSummaryRes.stderr}`);
   assert.ok(dataSummaryRes.stdout.length < 6000, `expected lightweight summary (<6KB), got ${dataSummaryRes.stdout.length} chars`);
